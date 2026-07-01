@@ -1,0 +1,372 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/config/app_content.dart';
+import '../../../core/theme/app_colors.dart';
+
+class InvoiceContentView extends StatelessWidget {
+  const InvoiceContentView({super.key, required this.content});
+
+  final InvoiceContent content;
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedInvoice = content.invoices.first;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= 900;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              content.title,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                color: AppColors.onSurface,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              content.subtitle,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 24),
+            if (isWide)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 360,
+                    child: _InvoiceList(
+                      invoices: content.invoices,
+                      selectedInvoiceNo: selectedInvoice.invoiceNo,
+                    ),
+                  ),
+                  const SizedBox(width: 24),
+                  Expanded(child: _InvoicePaper(invoice: selectedInvoice)),
+                ],
+              )
+            else
+              Column(
+                children: [
+                  _InvoiceList(
+                    invoices: content.invoices,
+                    selectedInvoiceNo: selectedInvoice.invoiceNo,
+                  ),
+                  const SizedBox(height: 18),
+                  _InvoicePaper(invoice: selectedInvoice),
+                ],
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _InvoiceList extends StatelessWidget {
+  const _InvoiceList({required this.invoices, required this.selectedInvoiceNo});
+
+  final List<InvoiceRecord> invoices;
+  final String selectedInvoiceNo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.78),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.outlineVariant),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 6, 6, 12),
+            child: Row(
+              children: [
+                Text(
+                  'Recent Invoices',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: AppColors.onSurface,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Filter',
+                  onPressed: () {},
+                  icon: const Icon(Icons.filter_list),
+                ),
+              ],
+            ),
+          ),
+          ...invoices.map(
+            (invoice) => _InvoiceCard(
+              invoice: invoice,
+              selected: invoice.invoiceNo == selectedInvoiceNo,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InvoiceCard extends StatelessWidget {
+  const _InvoiceCard({required this.invoice, required this.selected});
+
+  final InvoiceRecord invoice;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: selected ? const Color(0xFFE1DFFF) : AppColors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: selected
+              ? AppColors.primary.withValues(alpha: 0.25)
+              : AppColors.outlineVariant,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  invoice.invoiceNo,
+                  style: TextStyle(
+                    color: selected ? AppColors.primary : AppColors.onSurface,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              _InvoiceStatus(status: invoice.status),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            invoice.customer,
+            style: const TextStyle(
+              color: AppColors.onSurface,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            invoice.description,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text(
+                invoice.amount,
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                invoice.date,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InvoicePaper extends StatelessWidget {
+  const _InvoicePaper({required this.invoice});
+
+  final InvoiceRecord invoice;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.outlineVariant),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 24,
+            offset: const Offset(0, 14),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'TailorFlow',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Premium Tailoring SaaS',
+                      style: TextStyle(color: AppColors.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    invoice.invoiceNo,
+                    style: const TextStyle(
+                      color: AppColors.onSurface,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  _InvoiceStatus(status: invoice.status),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 32),
+          _InvoiceLine(label: 'Bill To', value: invoice.customer),
+          _InvoiceLine(label: 'Invoice Date', value: invoice.date),
+          const Divider(height: 32, color: AppColors.outlineVariant),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  invoice.description,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              Text(
+                invoice.amount,
+                style: const TextStyle(
+                  color: AppColors.onSurface,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 32, color: AppColors.outlineVariant),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                const Text(
+                  'Total',
+                  style: TextStyle(color: AppColors.onSurfaceVariant),
+                ),
+                Text(
+                  invoice.amount,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InvoiceLine extends StatelessWidget {
+  const _InvoiceLine({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(
+              label,
+              style: const TextStyle(color: AppColors.onSurfaceVariant),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: AppColors.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InvoiceStatus extends StatelessWidget {
+  const _InvoiceStatus({required this.status});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (status) {
+      'Paid' => AppColors.success,
+      'Unpaid' => AppColors.error,
+      _ => const Color(0xFFF59E0B),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        status.toUpperCase(),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
