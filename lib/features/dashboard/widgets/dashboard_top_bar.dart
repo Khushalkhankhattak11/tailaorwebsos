@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/config/app_content.dart';
 import '../../../core/theme/app_colors.dart';
 
 class DashboardTopBar extends StatelessWidget {
@@ -8,15 +9,19 @@ class DashboardTopBar extends StatelessWidget {
     required this.searchHint,
     required this.adminName,
     required this.adminRole,
+    required this.language,
     required this.showMenuButton,
     required this.onMenuPressed,
+    required this.onLanguageChanged,
   });
 
   final String searchHint;
   final String adminName;
   final String adminRole;
+  final AppLanguage language;
   final bool showMenuButton;
   final VoidCallback onMenuPressed;
+  final ValueChanged<AppLanguage> onLanguageChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -39,23 +44,15 @@ class DashboardTopBar extends StatelessWidget {
             ),
             const SizedBox(width: 8),
           ],
-          Expanded(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: TextField(
-                decoration: InputDecoration(
-                  hintText: searchHint,
-                  prefixIcon: const Icon(Icons.search),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-              ),
-            ),
-          ),
-          Spacer(),
-          IconButton(
+          const Spacer(),
+          PopupMenuButton<AppLanguage>(
             tooltip: 'Language',
-            onPressed: () {},
             icon: const Icon(Icons.language),
+            onSelected: onLanguageChanged,
+            itemBuilder: (context) => [
+              _languageItem(AppLanguage.urdu),
+              _languageItem(AppLanguage.english),
+            ],
           ),
           IconButton(
             tooltip: 'Notifications',
@@ -107,6 +104,19 @@ class DashboardTopBar extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  PopupMenuItem<AppLanguage> _languageItem(AppLanguage option) {
+    return PopupMenuItem(
+      value: option,
+      child: Row(
+        children: [
+          Expanded(child: Text(option.label)),
+          if (option == language)
+            const Icon(Icons.check, size: 18, color: AppColors.primary),
         ],
       ),
     );

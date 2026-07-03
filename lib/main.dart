@@ -7,6 +7,7 @@ import 'core/theme/app_theme.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/view_models/auth_view_model.dart';
 import 'features/auth/views/auth_screen.dart';
+import 'features/dashboard/data/dashboard_repository.dart';
 import 'features/dashboard/view_models/dashboard_view_model.dart';
 import 'features/dashboard/views/dashboard_screen.dart';
 import 'firebase_options.dart';
@@ -18,9 +19,14 @@ Future<void> main() async {
 }
 
 class TailorFlowApp extends StatelessWidget {
-  const TailorFlowApp({super.key, this.authRepository});
+  const TailorFlowApp({
+    super.key,
+    this.authRepository,
+    this.dashboardRepository,
+  });
 
   final AuthRepository? authRepository;
+  final DashboardRepository? dashboardRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -34,20 +40,46 @@ class TailorFlowApp extends StatelessWidget {
             appContent: appContent,
           ),
         ),
-        ChangeNotifierProvider(
-          create: (_) => DashboardViewModel(appContent: appContent),
+        ChangeNotifierProxyProvider<AuthViewModel, DashboardViewModel>(
+          create: (_) => DashboardViewModel(
+            appContent: appContent,
+            dashboardRepository:
+                dashboardRepository ??
+                (Firebase.apps.isEmpty
+                    ? LocalDashboardRepository()
+                    : FirebaseDashboardRepository()),
+          ),
+          update: (_, authViewModel, dashboardViewModel) {
+            final viewModel =
+                dashboardViewModel ??
+                DashboardViewModel(
+                  appContent: appContent,
+                  dashboardRepository:
+                      dashboardRepository ??
+                      (Firebase.apps.isEmpty
+                          ? LocalDashboardRepository()
+                          : FirebaseDashboardRepository()),
+                );
+            viewModel.updateAuthSession(authViewModel.session);
+            return viewModel;
+          },
         ),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         title: 'TailorFlow',
         theme: AppTheme.light(),
+        builder: (context, child) {
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
         home: Consumer<AuthViewModel>(
           builder: (context, authViewModel, _) {
             if (authViewModel.isCheckingSession) {
               return const _AuthSessionLoader();
             }
-
             return authViewModel.isAuthenticated
                 ? const DashboardScreen()
                 : const AuthScreen();

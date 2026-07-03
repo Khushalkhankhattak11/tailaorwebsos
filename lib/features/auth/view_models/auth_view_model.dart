@@ -26,6 +26,7 @@ class AuthViewModel extends ChangeNotifier {
   String? _message;
   bool _messageIsError = false;
   String _signedInEmail = '';
+  AuthSession? _session;
 
   AuthMode get mode => _mode;
   bool get isLogin => _mode == AuthMode.login;
@@ -36,6 +37,7 @@ class AuthViewModel extends ChangeNotifier {
   String? get message => _message;
   bool get messageIsError => _messageIsError;
   String get signedInEmail => _signedInEmail;
+  AuthSession? get session => _session;
 
   void showLogin() {
     if (isLogin) return;
@@ -70,7 +72,7 @@ class AuthViewModel extends ChangeNotifier {
     try {
       if (isLogin) {
         final session = await authRepository.signInWithEmailAndPassword(form);
-        _signedInEmail = session.email;
+        _setSession(session);
         _isAuthenticated = true;
         _message = null;
         _messageIsError = false;
@@ -78,7 +80,7 @@ class AuthViewModel extends ChangeNotifier {
         final result = await authRepository.signUpWithEmailAndPassword(form);
         if (result.status == AuthSubmissionStatus.authenticated &&
             result.session != null) {
-          _signedInEmail = result.session!.email;
+          _setSession(result.session!);
           _isAuthenticated = true;
           _message = null;
           _messageIsError = false;
@@ -109,6 +111,8 @@ class AuthViewModel extends ChangeNotifier {
   Future<void> logout() async {
     await authRepository.signOut();
     _isAuthenticated = false;
+    _session = null;
+    _signedInEmail = '';
     _mode = AuthMode.login;
     _message = null;
     _messageIsError = false;
@@ -153,7 +157,7 @@ class AuthViewModel extends ChangeNotifier {
     try {
       final session = await authRepository.currentSession();
       if (session != null) {
-        _signedInEmail = session.email;
+        _setSession(session);
         _isAuthenticated = true;
       }
     } catch (_) {
@@ -162,6 +166,11 @@ class AuthViewModel extends ChangeNotifier {
 
     _isCheckingSession = false;
     notifyListeners();
+  }
+
+  void _setSession(AuthSession session) {
+    _session = session;
+    _signedInEmail = session.email;
   }
 
   String _friendlyError(Object error) {

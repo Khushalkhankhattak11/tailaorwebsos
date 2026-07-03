@@ -8,6 +8,7 @@ import '../widgets/app_shell_sidebar.dart';
 import '../widgets/customer_content_view.dart';
 import '../widgets/dashboard_top_bar.dart';
 import '../widgets/invoice_content_view.dart';
+import '../widgets/measurement_content_view.dart';
 import '../widgets/new_order_flow_view.dart';
 import '../widgets/order_content_view.dart';
 import '../widgets/recent_orders_panel.dart';
@@ -28,78 +29,86 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<DashboardViewModel>();
-    final dashboard = viewModel.content;
+    final textDirection = viewModel.language == AppLanguage.urdu
+        ? TextDirection.rtl
+        : TextDirection.ltr;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isDesktop = constraints.maxWidth >= 900;
-        final sidebarVisible = isDesktop || _mobileMenuOpen;
+    return Directionality(
+      textDirection: textDirection,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isDesktop = constraints.maxWidth >= 900;
+          final sidebarVisible = isDesktop || _mobileMenuOpen;
 
-        return Scaffold(
-          backgroundColor: AppColors.background,
-          body: Stack(
-            children: [
-              Row(
-                children: [
-                  AppShellSidebar(
-                    brand: viewModel.brand,
-                    items: viewModel.navItems,
-                    selectedItemId: viewModel.selectedSectionId,
-                    onItemSelected: viewModel.selectSection,
-                    expanded: isDesktop,
-                  ),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        DashboardTopBar(
-                          searchHint: viewModel.searchHint,
-                          adminName: dashboard.adminName,
-                          adminRole: dashboard.adminRole,
-                          showMenuButton: !isDesktop,
-                          onMenuPressed: () {
-                            setState(() => _mobileMenuOpen = true);
-                          },
-                        ),
-                        Expanded(
-                          child: SingleChildScrollView(
-                            padding: EdgeInsets.all(isDesktop ? 32 : 16),
-                            child: _DashboardBody(viewModel: viewModel),
+          return Scaffold(
+            backgroundColor: AppColors.background,
+            body: Stack(
+              children: [
+                Row(
+                  children: [
+                    AppShellSidebar(
+                      brand: viewModel.brand,
+                      items: viewModel.navItems,
+                      selectedItemId: viewModel.selectedSectionId,
+                      onItemSelected: viewModel.selectSection,
+                      expanded: isDesktop,
+                    ),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          DashboardTopBar(
+                            searchHint: viewModel.searchHint,
+                            adminName: viewModel.adminName,
+                            adminRole: viewModel.adminRole,
+                            language: viewModel.language,
+                            showMenuButton: !isDesktop,
+                            onMenuPressed: () {
+                              setState(() => _mobileMenuOpen = true);
+                            },
+                            onLanguageChanged: viewModel.updateLanguage,
                           ),
-                        ),
-                      ],
+                          Expanded(
+                            child: SingleChildScrollView(
+                              padding: EdgeInsets.all(isDesktop ? 32 : 16),
+                              child: _DashboardBody(viewModel: viewModel),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (!isDesktop && sidebarVisible) ...[
+                  Positioned.fill(
+                    child: GestureDetector(
+                      onTap: () => setState(() => _mobileMenuOpen = false),
+                      child: Container(
+                        color: Colors.black.withValues(alpha: 0.2),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    bottom: 0,
+                    left: textDirection == TextDirection.ltr ? 0 : null,
+                    right: textDirection == TextDirection.rtl ? 0 : null,
+                    child: AppShellSidebar(
+                      brand: viewModel.brand,
+                      items: viewModel.navItems,
+                      selectedItemId: viewModel.selectedSectionId,
+                      onItemSelected: (sectionId) {
+                        viewModel.selectSection(sectionId);
+                        setState(() => _mobileMenuOpen = false);
+                      },
+                      expanded: true,
                     ),
                   ),
                 ],
-              ),
-              if (!isDesktop && sidebarVisible) ...[
-                Positioned.fill(
-                  child: GestureDetector(
-                    onTap: () => setState(() => _mobileMenuOpen = false),
-                    child: Container(
-                      color: Colors.black.withValues(alpha: 0.2),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 0,
-                  bottom: 0,
-                  left: 0,
-                  child: AppShellSidebar(
-                    brand: viewModel.brand,
-                    items: viewModel.navItems,
-                    selectedItemId: viewModel.selectedSectionId,
-                    onItemSelected: (sectionId) {
-                      viewModel.selectSection(sectionId);
-                      setState(() => _mobileMenuOpen = false);
-                    },
-                    expanded: true,
-                  ),
-                ),
               ],
-            ],
-          ),
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -111,6 +120,10 @@ class _DashboardBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (viewModel.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     return switch (viewModel.selectedSectionId) {
       'dashboard' => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,7 +132,10 @@ class _DashboardBody extends StatelessWidget {
           const SizedBox(height: 24),
           _StatsGrid(stats: viewModel.stats),
           const SizedBox(height: 24),
-          RecentOrdersPanel(orders: viewModel.orders),
+          RecentOrdersPanel(
+            orders: viewModel.orders,
+            onViewAll: () => viewModel.selectSection('orders'),
+          ),
         ],
       ),
       'customers' => CustomerContentView(content: viewModel.customers),
@@ -128,37 +144,69 @@ class _DashboardBody extends StatelessWidget {
         activeStepIndex: viewModel.newOrderStepIndex,
         completedStepIndexes: viewModel.completedNewOrderSteps,
         selectedFabricId: viewModel.selectedFabricId,
+        selectedFabricIds: viewModel.selectedFabricIds,
+        selectedCustomerId: viewModel.selectedCustomerId,
         selectedColorIds: viewModel.selectedColorIds,
+        selectedColorIdsByFabric: viewModel.selectedColorIdsByFabric,
         fabricPrice: viewModel.fabricPrice,
+        fabricPrices: viewModel.fabricPrices,
+        customerSearchQuery: viewModel.customerSearchQuery,
         showNewCustomerProfile: viewModel.showNewCustomerProfile,
+        isSavingCustomer: viewModel.isSavingCustomer,
+        urgentOrder: viewModel.urgentOrder,
+        urgentCharge: viewModel.urgentCharge,
+        orderTotal: viewModel.orderTotal,
+        paymentReceived: viewModel.paymentReceived,
+        remainingPayment: viewModel.remainingPayment,
+        stylingPreferences: viewModel.stylingPreferences,
+        customerSearchController: viewModel.customerSearchController,
+        newCustomerNameController: viewModel.newCustomerNameController,
+        newCustomerPhoneController: viewModel.newCustomerPhoneController,
+        newCustomerIdController: viewModel.newCustomerIdController,
+        paymentReceivedController: viewModel.paymentReceivedController,
+        deliveryDateController: viewModel.deliveryDateController,
+        instructionsController: viewModel.instructionsController,
         onStepSelected: viewModel.selectNewOrderStep,
         onStepCompleted: viewModel.completeNewOrderStep,
+        onCustomerSearchChanged: viewModel.updateCustomerSearch,
+        onCustomerSelected: viewModel.selectCustomer,
         onFabricSelected: viewModel.selectFabric,
         onColorToggled: viewModel.toggleFabricColor,
         onFabricPriceChanged: viewModel.updateFabricPrice,
+        onMeasurementChanged: viewModel.updateMeasurementValue,
+        onPaymentReceivedChanged: viewModel.updatePaymentReceived,
+        onDeliveryDateChanged: viewModel.updateDeliveryDate,
+        onInstructionsChanged: viewModel.updateInstructions,
+        onUrgentOrderChanged: viewModel.toggleUrgentOrder,
+        onStylingPreferenceToggled: viewModel.toggleStylingPreference,
         onNewCustomerProfileToggled: viewModel.toggleNewCustomerProfile,
+        onNewCustomerProfileSaved: viewModel.saveNewCustomerProfile,
         onOrderCompleted: viewModel.completeOrderAndReset,
       ),
-      'orders' => OrderContentView(content: viewModel.orderContent),
-      'measurements' => NewOrderFlowView(
-        content: viewModel.newOrder,
-        activeStepIndex: viewModel.newOrderStepIndex,
-        completedStepIndexes: viewModel.completedNewOrderSteps,
-        selectedFabricId: viewModel.selectedFabricId,
-        selectedColorIds: viewModel.selectedColorIds,
-        fabricPrice: viewModel.fabricPrice,
-        showNewCustomerProfile: viewModel.showNewCustomerProfile,
-        onStepSelected: viewModel.selectNewOrderStep,
-        onStepCompleted: viewModel.completeNewOrderStep,
-        onFabricSelected: viewModel.selectFabric,
-        onColorToggled: viewModel.toggleFabricColor,
-        onFabricPriceChanged: viewModel.updateFabricPrice,
-        onNewCustomerProfileToggled: viewModel.toggleNewCustomerProfile,
-        onOrderCompleted: viewModel.completeOrderAndReset,
+      'orders' => OrderContentView(
+        content: viewModel.orderContent,
+        language: viewModel.language,
+        selectedFilter: viewModel.selectedOrderFilter,
+        onFilterSelected: viewModel.selectOrderFilter,
+        onOrderStatusChanged: viewModel.updateOrderStatus,
+      ),
+      'measurements' => MeasurementContentView(
+        customers: viewModel.allCustomers,
+        selectedCustomer: viewModel.selectedCustomer,
+        measurements: viewModel.selectedCustomerMeasurements,
+        onCustomerSelected: viewModel.selectCustomer,
+        onMeasurementChanged: viewModel.updateMeasurementValue,
+        onMeasurementsSaved: viewModel.saveSelectedCustomerMeasurements,
+        onMeasurementsDeleted: viewModel.deleteSelectedCustomerMeasurements,
       ),
       'invoices' => InvoiceContentView(content: viewModel.invoices),
       'reports' => ReportContentView(content: viewModel.reports),
-      'settings' => SettingsContentView(content: viewModel.settings),
+      'settings' => SettingsContentView(
+        content: viewModel.settings,
+        language: viewModel.language,
+        onToggleSetting: viewModel.toggleSetting,
+        onLanguageChanged: viewModel.updateLanguage,
+      ),
       _ => _ComingSoonSection(title: viewModel.selectedTitle),
     };
   }
@@ -240,7 +288,9 @@ class _DashboardHeader extends StatelessWidget {
           runSpacing: 12,
           children: [
             OutlinedButton.icon(
-              onPressed: () {},
+              onPressed: () {
+                context.read<DashboardViewModel>().selectSection('customers');
+              },
               icon: const Icon(Icons.person_add_alt_outlined),
               label: Text(content.primaryAction),
               style: OutlinedButton.styleFrom(
@@ -252,7 +302,9 @@ class _DashboardHeader extends StatelessWidget {
               ),
             ),
             FilledButton.icon(
-              onPressed: () {},
+              onPressed: () {
+                context.read<DashboardViewModel>().selectSection('new_order');
+              },
               icon: const Icon(Icons.add_circle_outline),
               label: Text(content.secondaryAction),
               style: FilledButton.styleFrom(minimumSize: const Size(132, 48)),

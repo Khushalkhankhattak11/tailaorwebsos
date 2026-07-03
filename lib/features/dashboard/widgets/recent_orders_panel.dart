@@ -4,9 +4,10 @@ import '../../../core/config/app_content.dart';
 import '../../../core/theme/app_colors.dart';
 
 class RecentOrdersPanel extends StatelessWidget {
-  const RecentOrdersPanel({super.key, required this.orders});
+  const RecentOrdersPanel({super.key, required this.orders, this.onViewAll});
 
   final List<RecentOrder> orders;
+  final VoidCallback? onViewAll;
 
   @override
   Widget build(BuildContext context) {
@@ -32,12 +33,21 @@ class RecentOrdersPanel extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                TextButton(onPressed: () {}, child: const Text('View all')),
+                TextButton(onPressed: onViewAll, child: const Text('View all')),
               ],
             ),
           ),
           const Divider(height: 1, color: AppColors.outlineVariant),
-          ...orders.map((order) => _OrderRow(order: order)),
+          if (orders.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Text(
+                'No recent orders yet.',
+                style: TextStyle(color: AppColors.onSurfaceVariant),
+              ),
+            )
+          else
+            ...orders.map((order) => _OrderRow(order: order)),
         ],
       ),
     );

@@ -156,7 +156,16 @@ class _CustomerList extends StatelessWidget {
             ),
           ),
           const Divider(height: 1, color: AppColors.outlineVariant),
-          ...customers.map((customer) => _CustomerRow(customer: customer)),
+          if (customers.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Text(
+                'No customers have been added yet.',
+                style: TextStyle(color: AppColors.onSurfaceVariant),
+              ),
+            )
+          else
+            ...customers.map((customer) => _CustomerRow(customer: customer)),
         ],
       ),
     );
@@ -177,7 +186,9 @@ class _CustomerRow extends StatelessWidget {
           CircleAvatar(
             backgroundColor: AppColors.primary,
             child: Text(
-              customer.name.characters.first,
+              customer.name.trim().isEmpty
+                  ? '?'
+                  : customer.name.characters.first,
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w800,

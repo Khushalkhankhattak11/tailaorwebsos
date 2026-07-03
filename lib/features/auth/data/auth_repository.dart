@@ -14,9 +14,19 @@ abstract class AuthRepository {
 }
 
 class AuthSession {
-  const AuthSession({required this.email});
+  const AuthSession({
+    required this.uid,
+    required this.email,
+    required this.fullName,
+    required this.role,
+    required this.approved,
+  });
 
+  final String uid;
   final String email;
+  final String fullName;
+  final String role;
+  final bool approved;
 }
 
 class AuthSubmissionResult {
@@ -46,7 +56,13 @@ class LocalAuthRepository implements AuthRepository {
   @override
   Future<AuthSession> signInWithEmailAndPassword(AuthForm form) async {
     await Future<void>.delayed(const Duration(milliseconds: 350));
-    return AuthSession(email: form.email);
+    return AuthSession(
+      uid: 'local-user',
+      email: form.email,
+      fullName: form.email.split('@').first,
+      role: 'tailor',
+      approved: true,
+    );
   }
 
   @override
@@ -77,13 +93,13 @@ class FirebaseAuthRepository implements AuthRepository {
     final user = _firebaseAuth.currentUser;
     if (user == null) return null;
 
-    final approved = await _isApproved(user.uid);
-    if (!approved) {
+    final session = await _sessionForUser(user);
+    if (!session.approved) {
       await _firebaseAuth.signOut();
       return null;
     }
 
-    return AuthSession(email: user.email ?? '');
+    return session;
   }
 
   @override
@@ -100,13 +116,13 @@ class FirebaseAuthRepository implements AuthRepository {
       );
     }
 
-    final approved = await _isApproved(user.uid);
-    if (!approved) {
+    final session = await _sessionForUser(user, fallbackEmail: form.email);
+    if (!session.approved) {
       await _firebaseAuth.signOut();
       throw const AuthPendingApprovalException();
     }
 
-    return AuthSession(email: user.email ?? form.email);
+    return session;
   }
 
   @override
@@ -148,11 +164,30 @@ class FirebaseAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() => _firebaseAuth.signOut();
 
-  Future<bool> _isApproved(String uid) async {
-    final snapshot = await _firestore.collection('users').doc(uid).get();
+  Future<AuthSession> _sessionForUser(
+    User user, {
+    String fallbackEmail = '',
+  }) async {
+    final snapshot = await _firestore.collection('users').doc(user.uid).get();
     final data = snapshot.data();
-    if (data == null) return false;
+    final email = _string(data, 'email', fallback: user.email ?? fallbackEmail);
 
-    return data['Approval'] == true;
+    return AuthSession(
+      uid: _string(data, 'uid', fallback: user.uid),
+      email: email,
+      fullName: _string(
+        data,
+        'fullName',
+        fallback: user.displayName ?? email.split('@').first,
+      ),
+      role: _string(data, 'role', fallback: 'tailor'),
+      approved: data?['Approval'] == true,
+    );
   }
+}
+
+String _string(Map<String, dynamic>? data, String key, {String fallback = ''}) {
+  final value = data?[key];
+  if (value == null) return fallback;
+  return value.toString();
 }

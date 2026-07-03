@@ -1,5 +1,15 @@
 import 'package:flutter/material.dart';
 
+enum AppLanguage {
+  urdu('اردو'),
+  pashto('پښتو'),
+  english('English');
+
+  const AppLanguage(this.label);
+
+  final String label;
+}
+
 class AppContent {
   AppContent({
     required this.brand,
@@ -169,6 +179,7 @@ class CustomerRecord {
     required this.lastOrder,
     required this.totalOrders,
     required this.status,
+    this.measurements = const [],
   });
 
   final String name;
@@ -177,6 +188,7 @@ class CustomerRecord {
   final String lastOrder;
   final String totalOrders;
   final String status;
+  final List<MeasurementInput> measurements;
 }
 
 class NewOrderContent {
@@ -186,6 +198,7 @@ class NewOrderContent {
     required this.searchHint,
     required this.steps,
     required this.customers,
+    required this.customerRecords,
     required this.fabrics,
     required this.colors,
     required this.measurements,
@@ -199,6 +212,7 @@ class NewOrderContent {
   final String searchHint;
   final List<String> steps;
   final List<String> customers;
+  final List<CustomerRecord> customerRecords;
   final List<FabricOption> fabrics;
   final List<FabricColorOption> colors;
   final List<MeasurementInput> measurements;
@@ -271,6 +285,12 @@ class OrderRecord {
     required this.status,
     required this.priority,
     required this.measurement,
+    this.paymentReceived = '',
+    this.remainingPayment = '',
+    this.deliveryDate = '',
+    this.instructions = '',
+    this.urgent = false,
+    this.stylingPreferences = const {},
   });
 
   final String orderNo;
@@ -281,6 +301,46 @@ class OrderRecord {
   final String status;
   final String priority;
   final String measurement;
+  final String paymentReceived;
+  final String remainingPayment;
+  final String deliveryDate;
+  final String instructions;
+  final bool urgent;
+  final Map<String, bool> stylingPreferences;
+
+  OrderRecord copyWith({
+    String? orderNo,
+    String? customer,
+    String? item,
+    String? date,
+    String? amount,
+    String? status,
+    String? priority,
+    String? measurement,
+    String? paymentReceived,
+    String? remainingPayment,
+    String? deliveryDate,
+    String? instructions,
+    bool? urgent,
+    Map<String, bool>? stylingPreferences,
+  }) {
+    return OrderRecord(
+      orderNo: orderNo ?? this.orderNo,
+      customer: customer ?? this.customer,
+      item: item ?? this.item,
+      date: date ?? this.date,
+      amount: amount ?? this.amount,
+      status: status ?? this.status,
+      priority: priority ?? this.priority,
+      measurement: measurement ?? this.measurement,
+      paymentReceived: paymentReceived ?? this.paymentReceived,
+      remainingPayment: remainingPayment ?? this.remainingPayment,
+      deliveryDate: deliveryDate ?? this.deliveryDate,
+      instructions: instructions ?? this.instructions,
+      urgent: urgent ?? this.urgent,
+      stylingPreferences: stylingPreferences ?? this.stylingPreferences,
+    );
+  }
 }
 
 class InvoiceContent {
@@ -305,6 +365,8 @@ class InvoiceRecord {
     required this.description,
     required this.amount,
     required this.status,
+    this.paymentReceived = '',
+    this.remainingPayment = '',
   });
 
   final String invoiceNo;
@@ -313,6 +375,8 @@ class InvoiceRecord {
   final String description;
   final String amount;
   final String status;
+  final String paymentReceived;
+  final String remainingPayment;
 }
 
 class ReportContent {
@@ -370,424 +434,291 @@ class SettingsSection {
 }
 
 class SettingsItem {
-  SettingsItem({required this.label, required this.value, this.enabled});
+  SettingsItem({
+    required this.key,
+    required this.label,
+    required this.value,
+    this.enabled,
+  });
 
+  final String key;
   final String label;
   final String value;
   final bool? enabled;
+
+  SettingsItem copyWith({String? value, bool? enabled}) {
+    return SettingsItem(
+      key: key,
+      label: label,
+      value: value ?? this.value,
+      enabled: enabled ?? this.enabled,
+    );
+  }
 }
 
 class AppContentRepository {
-  AppContent load() {
+  AppContent load({AppLanguage language = AppLanguage.urdu}) {
+    String t(String key) => _localizedValues[language]?[key] ?? key;
+
     return AppContent(
       brand: BrandContent(
         name: 'TailorFlow',
-        caption: 'Premium tailoring SaaS',
-        headline:
-            'Manage your tailoring studio from first measurement to final order.',
-        description:
-            'TailorFlow keeps customer profiles, orders, invoices, and deadlines organized for every screen your team uses.',
+        caption: t('brandCaption'),
+        headline: t('brandHeadline'),
+        description: t('brandDescription'),
       ),
       auth: AuthContent(
-        loginTitle: 'Welcome back',
-        loginSubtitle:
-            'Sign in with email and password to manage your workshop.',
-        signupTitle: 'Create your account',
-        signupSubtitle: 'Start organizing orders, customers, and invoices.',
-        emailLabel: 'Work email',
+        loginTitle: t('loginTitle'),
+        loginSubtitle: t('loginSubtitle'),
+        signupTitle: t('signupTitle'),
+        signupSubtitle: t('signupSubtitle'),
+        emailLabel: t('emailLabel'),
         emailHint: 'name@tailorflow.com',
-        passwordLabel: 'Password',
-        passwordHint: 'Enter your password',
-        nameLabel: 'Full name',
+        passwordLabel: t('passwordLabel'),
+        passwordHint: t('passwordHint'),
+        nameLabel: t('nameLabel'),
         nameHint: 'Khan Tailors',
-        loginButton: 'Sign in',
-        signupButton: 'Create account',
-        forgotPassword: 'Forgot password?',
+        loginButton: t('loginButton'),
+        signupButton: t('signupButton'),
+        forgotPassword: t('forgotPassword'),
       ),
       dashboard: DashboardContent(
-        searchHint: 'Search orders, customers, or invoices...',
-        greeting: 'Welcome back, Ahmed',
-        subtitle: 'Here is the live overview of your tailoring workshop.',
-        primaryAction: 'New Customer',
-        secondaryAction: 'New Order',
+        searchHint: t('dashboardSearchHint'),
+        greeting: t('dashboardGreeting'),
+        subtitle: t('dashboardSubtitle'),
+        primaryAction: t('newCustomer'),
+        secondaryAction: t('newOrder'),
         adminName: 'Ahmed Khan',
-        adminRole: 'Master Tailor',
+        adminRole: t('masterTailor'),
         navItems: [
           NavItem(
             id: 'dashboard',
             icon: Icons.dashboard_outlined,
-            label: 'Dashboard',
+            label: t('dashboard'),
           ),
           NavItem(
             id: 'customers',
             icon: Icons.person_outline,
-            label: 'Customers',
+            label: t('customers'),
           ),
           NavItem(
             id: 'new_order',
             icon: Icons.add_circle_outline,
-            label: 'New Order',
+            label: t('newOrder'),
           ),
           NavItem(
             id: 'orders',
             icon: Icons.shopping_cart_outlined,
-            label: 'Orders',
+            label: t('orders'),
           ),
           NavItem(
             id: 'measurements',
             icon: Icons.straighten,
-            label: 'Measurements',
+            label: t('measurements'),
           ),
           NavItem(
             id: 'invoices',
             icon: Icons.receipt_long_outlined,
-            label: 'Invoices',
+            label: t('invoices'),
           ),
           NavItem(
             id: 'reports',
             icon: Icons.analytics_outlined,
-            label: 'Reports',
+            label: t('reports'),
           ),
           NavItem(
             id: 'settings',
             icon: Icons.settings_outlined,
-            label: 'Settings',
+            label: t('settings'),
           ),
         ],
-        stats: [
-          DashboardStat(
-            icon: Icons.shopping_bag_outlined,
-            label: 'Active Orders',
-            value: '128',
-            trend: '+12 this week',
-          ),
-          DashboardStat(
-            icon: Icons.person_add_alt_outlined,
-            label: 'New Customers',
-            value: '24',
-            trend: '+8.4%',
-          ),
-          DashboardStat(
-            icon: Icons.event_available_outlined,
-            label: 'Due Today',
-            value: '11',
-            trend: '3 urgent',
-          ),
-        ],
-        orders: [
-          RecentOrder(
-            customer: 'Usman Ali',
-            details: '3-piece suit - charcoal wool',
-            status: 'In Stitching',
-            amount: 'Rs 32,000',
-          ),
-          RecentOrder(
-            customer: 'Sara Noor',
-            details: 'Formal dress alterations',
-            status: 'Ready',
-            amount: 'Rs 8,500',
-          ),
-          RecentOrder(
-            customer: 'Hamza Malik',
-            details: 'Wedding sherwani',
-            status: 'Measurement',
-            amount: 'Rs 45,000',
-          ),
-        ],
+        stats: [],
+        orders: [],
       ),
       customers: CustomerContent(
-        eyebrow: 'Client Directory',
-        title: 'Customer Management',
-        subtitle:
-            'Manage your client base, tailoring history, and measurement profiles with precision.',
-        searchHint: 'Search customers by name, phone or ID...',
-        primaryAction: 'New Customer',
-        stats: [
-          DashboardStat(
-            icon: Icons.group_outlined,
-            label: 'Total Customers',
-            value: '1,248',
-            trend: '+32 this month',
-          ),
-          DashboardStat(
-            icon: Icons.verified_user_outlined,
-            label: 'Active Clients',
-            value: '836',
-            trend: '67%',
-          ),
-          DashboardStat(
-            icon: Icons.history_outlined,
-            label: 'Repeat Orders',
-            value: '412',
-            trend: '+14.2%',
-          ),
-        ],
-        customers: [
-          CustomerRecord(
-            name: 'Zeeshan Malik',
-            phone: '+92 300 1122334',
-            customerId: 'CUS-1024',
-            lastOrder: 'Premium Sherwani Set',
-            totalOrders: '12 orders',
-            status: 'VIP',
-          ),
-          CustomerRecord(
-            name: 'Sara Noor',
-            phone: '+92 321 5566778',
-            customerId: 'CUS-1041',
-            lastOrder: 'Formal dress alterations',
-            totalOrders: '5 orders',
-            status: 'Active',
-          ),
-          CustomerRecord(
-            name: 'Hamza Malik',
-            phone: '+92 333 9988776',
-            customerId: 'CUS-1089',
-            lastOrder: 'Wedding sherwani',
-            totalOrders: '3 orders',
-            status: 'New',
-          ),
-        ],
+        eyebrow: t('clientDirectory'),
+        title: t('customerManagement'),
+        subtitle: t('customerSubtitle'),
+        searchHint: t('customerSearchHint'),
+        primaryAction: t('newCustomer'),
+        stats: [],
+        customers: [],
       ),
       newOrder: NewOrderContent(
-        title: 'Create New Order',
-        subtitle:
-            'Select customer, fabric, colors, measurements, and final order details.',
-        searchHint: 'Search orders, customers...',
-        steps: ['Customer', 'Fabric', 'Measures', 'Details'],
-        customers: ['Muhammad Arshad', 'Yaseen Khan', 'Zeeshan Malik'],
+        title: t('createNewOrder'),
+        subtitle: t('newOrderSubtitle'),
+        searchHint: t('newOrderSearchHint'),
+        steps: [t('customer'), t('fabric'), t('measures'), t('details')],
+        customers: [],
+        customerRecords: [],
         fabrics: [
           FabricOption(
             id: 'wool',
-            name: 'Wool',
-            description: 'Premium suiting and sherwani base fabric.',
+            name: t('wool'),
+            description: t('woolDescription'),
             icon: Icons.texture,
           ),
           FabricOption(
             id: 'cotton',
-            name: 'Cotton',
-            description: 'Breathable daily and semi-formal fabric.',
+            name: t('cotton'),
+            description: t('cottonDescription'),
             icon: Icons.checkroom_outlined,
           ),
           FabricOption(
             id: 'linen',
-            name: 'Linen',
-            description: 'Lightweight summer tailoring fabric.',
+            name: t('linen'),
+            description: t('linenDescription'),
             icon: Icons.waves_outlined,
           ),
           FabricOption(
             id: 'silk',
-            name: 'Silk',
-            description: 'Luxury finish for premium occasion wear.',
+            name: t('silk'),
+            description: t('silkDescription'),
             icon: Icons.auto_awesome,
           ),
         ],
         colors: [
           FabricColorOption(
             id: 'black',
-            name: 'Black',
+            name: t('black'),
             color: Color(0xFF111827),
           ),
-          FabricColorOption(id: 'navy', name: 'Navy', color: Color(0xFF172554)),
+          FabricColorOption(
+            id: 'navy',
+            name: t('navy'),
+            color: Color(0xFF172554),
+          ),
           FabricColorOption(
             id: 'charcoal',
-            name: 'Charcoal',
+            name: t('charcoal'),
             color: Color(0xFF374151),
           ),
           FabricColorOption(
             id: 'cream',
-            name: 'Cream',
+            name: t('cream'),
             color: Color(0xFFF5F0DC),
           ),
           FabricColorOption(
             id: 'maroon',
-            name: 'Maroon',
+            name: t('maroon'),
             color: Color(0xFF7F1D1D),
           ),
           FabricColorOption(
             id: 'olive',
-            name: 'Olive',
+            name: t('olive'),
             color: Color(0xFF3F6212),
           ),
           FabricColorOption(
             id: 'slate',
-            name: 'Slate',
+            name: t('slate'),
             color: Color(0xFF475569),
           ),
-          FabricColorOption(id: 'gold', name: 'Gold', color: Color(0xFFD97706)),
+          FabricColorOption(
+            id: 'gold',
+            name: t('gold'),
+            color: Color(0xFFD97706),
+          ),
         ],
         measurements: [
-          MeasurementInput(label: 'Shoulder', value: '18.5', unit: '"'),
-          MeasurementInput(label: 'Chest', value: '42', unit: '"'),
-          MeasurementInput(label: 'Sleeve', value: '24.5', unit: '"'),
-          MeasurementInput(label: 'Length', value: '40', unit: '"'),
-          MeasurementInput(label: 'Waist', value: '34', unit: '"'),
-          MeasurementInput(label: 'Neck', value: '15.5', unit: '"'),
+          MeasurementInput(label: t('shoulder'), value: '', unit: '"'),
+          MeasurementInput(label: t('chest'), value: '', unit: '"'),
+          MeasurementInput(label: t('sleeve'), value: '', unit: '"'),
+          MeasurementInput(label: t('length'), value: '', unit: '"'),
+          MeasurementInput(label: t('waist'), value: '', unit: '"'),
+          MeasurementInput(label: t('neck'), value: '', unit: '"'),
+          MeasurementInput(label: t('hip'), value: '', unit: '"'),
+          MeasurementInput(label: t('armhole'), value: '', unit: '"'),
+          MeasurementInput(label: t('collar'), value: '', unit: '"'),
+          MeasurementInput(label: t('shalwarLength'), value: '', unit: '"'),
+          MeasurementInput(label: t('waistPanja'), value: '', unit: '"'),
+          MeasurementInput(label: t('shalwarHip'), value: '', unit: '"'),
+          MeasurementInput(label: t('thigh'), value: '', unit: '"'),
+          MeasurementInput(label: t('bottomPancha'), value: '', unit: '"'),
         ],
         customerId: '#CUST-8821',
-        baseStitchingPrice: 2500,
+        baseStitchingPrice: 1600,
         measurementPrice: 1600,
       ),
       orders: OrderContent(
-        title: 'Order Management',
-        subtitle:
-            'Track and manage bespoke tailoring commissions across your workshop.',
-        searchHint: 'Search orders, clients...',
-        filters: ['All', 'Today', 'Pending', 'Ready', 'Urgent'],
-        orders: [
-          OrderRecord(
-            orderNo: 'ORD-4822',
-            customer: 'Alexander Rossi',
-            item: 'Charcoal Slim Fit Suit',
-            date: 'Apr 24, 2024',
-            amount: 'PKR 72,000',
-            status: 'Pending',
-            priority: 'Normal',
-            measurement: 'Chest 40 • Waist 34',
-          ),
-          OrderRecord(
-            orderNo: 'ORD-4823',
-            customer: 'Zeeshan Malik',
-            item: 'Premium Sherwani Set',
-            date: 'Apr 25, 2024',
-            amount: 'PKR 145,000',
-            status: 'In Stitching',
-            priority: 'Urgent',
-            measurement: 'Shoulder 18 • Length 42',
-          ),
-          OrderRecord(
-            orderNo: 'ORD-4824',
-            customer: 'Sara Noor',
-            item: 'Formal Dress Alterations',
-            date: 'Apr 26, 2024',
-            amount: 'PKR 18,500',
-            status: 'Ready',
-            priority: 'Normal',
-            measurement: 'Hem 2in • Sleeve 1in',
-          ),
-          OrderRecord(
-            orderNo: 'ORD-4825',
-            customer: 'Hamza Malik',
-            item: 'Wedding Waistcoat',
-            date: 'Apr 27, 2024',
-            amount: 'PKR 32,000',
-            status: 'Measurement',
-            priority: 'Review',
-            measurement: 'Chest 42 • Waist 36',
-          ),
-        ],
+        title: t('orderManagement'),
+        subtitle: t('orderSubtitle'),
+        searchHint: t('orderSearchHint'),
+        filters: [t('all'), t('today'), t('pending'), t('ready'), t('urgent')],
+        orders: [],
       ),
       invoices: InvoiceContent(
-        title: 'Invoices Management',
-        subtitle: 'Review recent invoices, statuses, and invoice details.',
-        searchHint: 'Search invoices...',
-        invoices: [
-          InvoiceRecord(
-            invoiceNo: '#INV-2024-089',
-            date: 'Jan 24, 2024',
-            customer: 'Zeeshan Malik',
-            description: '3x Premium Sherwani Set',
-            amount: 'PKR 145,000',
-            status: 'Paid',
-          ),
-          InvoiceRecord(
-            invoiceNo: '#INV-2024-090',
-            date: 'Jan 25, 2024',
-            customer: 'Sara Noor',
-            description: 'Formal dress alterations',
-            amount: 'PKR 18,500',
-            status: 'Unpaid',
-          ),
-          InvoiceRecord(
-            invoiceNo: '#INV-2024-091',
-            date: 'Jan 26, 2024',
-            customer: 'Hamza Malik',
-            description: 'Wedding sherwani advance',
-            amount: 'PKR 45,000',
-            status: 'Partial',
-          ),
-        ],
+        title: t('invoiceManagement'),
+        subtitle: t('invoiceSubtitle'),
+        searchHint: t('invoiceSearchHint'),
+        invoices: [],
       ),
       reports: ReportContent(
-        title: 'Business Reports & Analytics',
-        subtitle:
-            'Track revenue, order performance, customer growth, and workshop health.',
-        searchHint: 'Search orders, customers, or reports...',
-        stats: [
-          DashboardStat(
-            icon: Icons.trending_up,
-            label: 'Monthly Revenue',
-            value: 'PKR 1.2M',
-            trend: '+18.5%',
-          ),
-          DashboardStat(
-            icon: Icons.shopping_bag_outlined,
-            label: 'Completed Orders',
-            value: '342',
-            trend: '+27',
-          ),
-          DashboardStat(
-            icon: Icons.person_add_alt_outlined,
-            label: 'Customer Growth',
-            value: '14.2%',
-            trend: 'Healthy',
-          ),
-        ],
-        insights: [
-          'Premium sherwani orders are the strongest revenue category this month.',
-          'Repeat customers generated 42% of completed order value.',
-          'Evening pickup slots are creating the highest completion pressure.',
-        ],
-        salesBars: [
-          ReportBar(label: 'Sherwani', value: 'PKR 520k', percent: 0.86),
-          ReportBar(label: 'Suits', value: 'PKR 410k', percent: 0.68),
-          ReportBar(label: 'Alterations', value: 'PKR 180k', percent: 0.42),
-          ReportBar(label: 'Waistcoats', value: 'PKR 96k', percent: 0.28),
-        ],
+        title: t('reportsTitle'),
+        subtitle: t('reportsSubtitle'),
+        searchHint: t('reportsSearchHint'),
+        stats: [],
+        insights: [],
+        salesBars: [],
       ),
       settings: SettingsContent(
-        title: 'Settings',
-        subtitle:
-            'Manage studio profile, language, notifications, and system preferences.',
-        searchHint: 'Search settings...',
+        title: t('settings'),
+        subtitle: t('settingsSubtitle'),
+        searchHint: t('settingsSearchHint'),
         sections: [
           SettingsSection(
-            title: 'Business Profile',
-            description: 'Studio identity and contact details.',
-            icon: Icons.storefront_outlined,
+            title: t('businessProfile'),
+            description: t('businessProfileDescription'),
+            icon: Icons.account_circle_outlined,
             items: [
-              SettingsItem(label: 'Studio Name', value: 'Ahmed Khan Tailors'),
-              SettingsItem(label: 'Primary Phone', value: '+92 300 1122334'),
-              SettingsItem(label: 'City', value: 'Lahore'),
+              SettingsItem(
+                key: 'full_name',
+                label: t('fullName'),
+                value: t('notSet'),
+              ),
+              SettingsItem(key: 'email', label: t('email'), value: t('notSet')),
+              SettingsItem(key: 'role', label: t('role'), value: t('notSet')),
+              SettingsItem(
+                key: 'approval',
+                label: t('approval'),
+                value: t('notSet'),
+              ),
+              SettingsItem(key: 'uid', label: 'UID', value: t('notSet')),
             ],
           ),
           SettingsSection(
-            title: 'Preferences',
-            description: 'Workspace behavior and localization.',
+            title: t('preferences'),
+            description: t('preferencesDescription'),
             icon: Icons.tune_outlined,
             items: [
-              SettingsItem(label: 'Language', value: 'English'),
-              SettingsItem(label: 'Currency', value: 'PKR'),
               SettingsItem(
-                label: 'Order Reminders',
-                value: 'Enabled',
+                key: 'language',
+                label: t('language'),
+                value: language.label,
+              ),
+              SettingsItem(key: 'currency', label: t('currency'), value: 'PKR'),
+              SettingsItem(
+                key: 'order_reminders',
+                label: t('orderReminders'),
+                value: t('enabled'),
                 enabled: true,
               ),
             ],
           ),
           SettingsSection(
-            title: 'Security',
-            description: 'Account and session controls.',
+            title: t('security'),
+            description: t('securityDescription'),
             icon: Icons.shield_outlined,
             items: [
               SettingsItem(
-                label: 'Email Login',
-                value: 'Enabled',
+                key: 'email_login',
+                label: t('emailLogin'),
+                value: t('enabled'),
                 enabled: true,
               ),
               SettingsItem(
-                label: 'Two-step Verification',
-                value: 'Off',
+                key: 'two_step_verification',
+                label: t('twoStepVerification'),
+                value: t('off'),
                 enabled: false,
               ),
             ],
@@ -795,10 +726,321 @@ class AppContentRepository {
         ],
       ),
       featureItems: [
-        FeatureItem(icon: Icons.straighten, label: 'Measurements'),
-        FeatureItem(icon: Icons.shopping_bag_outlined, label: 'Orders'),
-        FeatureItem(icon: Icons.receipt_long_outlined, label: 'Invoices'),
+        FeatureItem(icon: Icons.straighten, label: t('measurements')),
+        FeatureItem(icon: Icons.shopping_bag_outlined, label: t('orders')),
+        FeatureItem(icon: Icons.receipt_long_outlined, label: t('invoices')),
       ],
     );
   }
 }
+
+const _english = {
+  'brandCaption': 'Premium tailoring SaaS',
+  'brandHeadline':
+      'Manage your tailoring studio from first measurement to final order.',
+  'brandDescription':
+      'TailorFlow keeps customer profiles, orders, invoices, and deadlines organized for every screen your team uses.',
+  'loginTitle': 'Welcome back',
+  'loginSubtitle': 'Sign in with email and password to manage your workshop.',
+  'signupTitle': 'Create your account',
+  'signupSubtitle': 'Start organizing orders, customers, and invoices.',
+  'emailLabel': 'Work email',
+  'passwordLabel': 'Password',
+  'passwordHint': 'Enter your password',
+  'nameLabel': 'Full name',
+  'loginButton': 'Sign in',
+  'signupButton': 'Create account',
+  'forgotPassword': 'Forgot password?',
+  'dashboardSearchHint': 'Search orders, customers, or invoices...',
+  'dashboardGreeting': 'Welcome back, Ahmed',
+  'dashboardSubtitle': 'Here is the live overview of your tailoring workshop.',
+  'newCustomer': 'New Customer',
+  'newOrder': 'New Order',
+  'masterTailor': 'Master Tailor',
+  'dashboard': 'Dashboard',
+  'customers': 'Customers',
+  'orders': 'Orders',
+  'measurements': 'Measurements',
+  'invoices': 'Invoices',
+  'reports': 'Reports',
+  'settings': 'Settings',
+  'clientDirectory': 'Client Directory',
+  'customerManagement': 'Customer Management',
+  'customerSubtitle':
+      'Manage your client base, tailoring history, and measurement profiles with precision.',
+  'customerSearchHint': 'Search customers by name, phone or ID...',
+  'createNewOrder': 'Create New Order',
+  'newOrderSubtitle':
+      'Select customer, fabric, colors, measurements, and final order details.',
+  'newOrderSearchHint': 'Search orders, customers...',
+  'customer': 'Customer',
+  'fabric': 'Fabric',
+  'measures': 'Measures',
+  'details': 'Details',
+  'wool': 'Wool',
+  'cotton': 'Cotton',
+  'linen': 'Linen',
+  'silk': 'Silk',
+  'woolDescription': 'Premium suiting and sherwani base fabric.',
+  'cottonDescription': 'Breathable daily and semi-formal fabric.',
+  'linenDescription': 'Lightweight summer tailoring fabric.',
+  'silkDescription': 'Luxury finish for premium occasion wear.',
+  'black': 'Black',
+  'navy': 'Navy',
+  'charcoal': 'Charcoal',
+  'cream': 'Cream',
+  'maroon': 'Maroon',
+  'olive': 'Olive',
+  'slate': 'Slate',
+  'gold': 'Gold',
+  'shoulder': 'Shoulder',
+  'chest': 'Chest',
+  'sleeve': 'Sleeve',
+  'length': 'Length',
+  'waist': 'Waist',
+  'neck': 'Neck',
+  'hip': 'Hip',
+  'armhole': 'Armhole',
+  'collar': 'Collar',
+  'shalwarLength': 'Shalwar Length',
+  'waistPanja': 'Waist / Panja',
+  'shalwarHip': 'Shalwar Hip',
+  'thigh': 'Thigh',
+  'bottomPancha': 'Bottom (Pancha)',
+  'orderManagement': 'Order Management',
+  'orderSubtitle':
+      'Track and manage bespoke tailoring commissions across your workshop.',
+  'orderSearchHint': 'Search orders, clients...',
+  'all': 'All',
+  'today': 'Today',
+  'pending': 'Pending',
+  'ready': 'Ready',
+  'urgent': 'Urgent',
+  'invoiceManagement': 'Invoices Management',
+  'invoiceSubtitle': 'Review recent invoices, statuses, and invoice details.',
+  'invoiceSearchHint': 'Search invoices...',
+  'reportsTitle': 'Business Reports & Analytics',
+  'reportsSubtitle':
+      'Track revenue, order performance, customer growth, and workshop health.',
+  'reportsSearchHint': 'Search orders, customers, or reports...',
+  'settingsSubtitle':
+      'Manage account profile, language, notifications, and system preferences.',
+  'settingsSearchHint': 'Search settings...',
+  'businessProfile': 'Business Profile',
+  'businessProfileDescription': 'Current signed-in user from Firebase users.',
+  'fullName': 'Full Name',
+  'email': 'Email',
+  'role': 'Role',
+  'approval': 'Approval',
+  'notSet': 'Not set',
+  'preferences': 'Preferences',
+  'preferencesDescription': 'Workspace behavior and localization.',
+  'language': 'Language',
+  'currency': 'Currency',
+  'orderReminders': 'Order Reminders',
+  'enabled': 'Enabled',
+  'off': 'Off',
+  'security': 'Security',
+  'securityDescription': 'Account and session controls.',
+  'emailLogin': 'Email Login',
+  'twoStepVerification': 'Two-step Verification',
+  'notSignedIn': 'Not signed in',
+  'notAvailable': 'Not available',
+  'approved': 'Approved',
+  'waiting': 'Pending',
+};
+
+final _urdu = {
+  ..._english,
+  'brandCaption': 'پریمیم ٹیلرنگ سافٹ ویئر',
+  'brandHeadline': 'پہلی پیمائش سے آخری آرڈر تک اپنی درزی شاپ سنبھالیں۔',
+  'brandDescription':
+      'TailorFlow گاہکوں، آرڈرز، رسیدوں اور ڈیڈ لائنز کو منظم رکھتا ہے۔',
+  'loginTitle': 'خوش آمدید',
+  'loginSubtitle':
+      'اپنی ورکشاپ چلانے کے لیے ای میل اور پاس ورڈ سے لاگ اِن کریں۔',
+  'signupTitle': 'اکاؤنٹ بنائیں',
+  'signupSubtitle': 'آرڈرز، گاہکوں اور رسیدوں کو منظم کرنا شروع کریں۔',
+  'emailLabel': 'کام کی ای میل',
+  'passwordLabel': 'پاس ورڈ',
+  'passwordHint': 'اپنا پاس ورڈ درج کریں',
+  'nameLabel': 'پورا نام',
+  'loginButton': 'لاگ اِن',
+  'signupButton': 'اکاؤنٹ بنائیں',
+  'forgotPassword': 'پاس ورڈ بھول گئے؟',
+  'dashboardSearchHint': 'آرڈرز، گاہک یا رسیدیں تلاش کریں...',
+  'dashboardGreeting': 'خوش آمدید، احمد',
+  'dashboardSubtitle': 'یہ آپ کی ٹیلرنگ ورکشاپ کا لائیو جائزہ ہے۔',
+  'newCustomer': 'نیا گاہک',
+  'newOrder': 'نیا آرڈر',
+  'masterTailor': 'ماسٹر درزی',
+  'dashboard': 'ڈیش بورڈ',
+  'customers': 'گاہک',
+  'orders': 'آرڈرز',
+  'measurements': 'پیمائشیں',
+  'invoices': 'رسیدیں',
+  'reports': 'رپورٹس',
+  'settings': 'سیٹنگز',
+  'clientDirectory': 'گاہکوں کی فہرست',
+  'customerManagement': 'گاہک مینجمنٹ',
+  'customerSubtitle': 'گاہک، تاریخ اور پیمائش پروفائلز آسانی سے سنبھالیں۔',
+  'customerSearchHint': 'نام، فون یا آئی ڈی سے گاہک تلاش کریں...',
+  'createNewOrder': 'نیا آرڈر بنائیں',
+  'newOrderSubtitle': 'گاہک، کپڑا، رنگ، پیمائش اور آرڈر تفصیل منتخب کریں۔',
+  'newOrderSearchHint': 'آرڈرز یا گاہک تلاش کریں...',
+  'customer': 'گاہک',
+  'fabric': 'کپڑا',
+  'measures': 'پیمائش',
+  'details': 'تفصیل',
+  'wool': 'اون',
+  'cotton': 'کاٹن',
+  'linen': 'لینن',
+  'silk': 'ریشم',
+  'woolDescription': 'سوٹنگ اور شیروانی کے لیے پریمیم کپڑا۔',
+  'cottonDescription': 'روزمرہ اور نیم رسمی لباس کے لیے آرام دہ کپڑا۔',
+  'linenDescription': 'گرمیوں کی ٹیلرنگ کے لیے ہلکا کپڑا۔',
+  'silkDescription': 'خاص مواقع کے لیے لگژری فنش۔',
+  'black': 'کالا',
+  'navy': 'نیوی',
+  'charcoal': 'چارکول',
+  'cream': 'کریم',
+  'maroon': 'میرون',
+  'olive': 'زیتونی',
+  'slate': 'سلیٹ',
+  'gold': 'سنہری',
+  'shoulder': 'کندھا',
+  'chest': 'چھاتی',
+  'sleeve': 'بازو',
+  'length': 'لمبائی',
+  'waist': 'کمر',
+  'neck': 'گردن',
+  'hip': 'ہپ',
+  'armhole': 'آرم ہول',
+  'collar': 'کالر',
+  'shalwarLength': 'شلوار لمبائی',
+  'waistPanja': 'نیفہ / پانچا',
+  'shalwarHip': 'شلوار ہپ',
+  'thigh': 'ران',
+  'bottomPancha': 'پائنچہ',
+  'orderManagement': 'آرڈر مینجمنٹ',
+  'orderSubtitle': 'ورکشاپ کے تمام ٹیلرنگ آرڈرز کو مرحلہ وار سنبھالیں۔',
+  'orderSearchHint': 'آرڈرز یا گاہک تلاش کریں...',
+  'all': 'سب',
+  'today': 'آج',
+  'pending': 'زیر التوا',
+  'ready': 'تیار',
+  'urgent': 'ارجنٹ',
+  'invoiceManagement': 'رسید مینجمنٹ',
+  'invoiceSubtitle': 'رسیدیں، اسٹیٹس اور تفصیل دیکھیں۔',
+  'invoiceSearchHint': 'رسیدیں تلاش کریں...',
+  'reportsTitle': 'کاروباری رپورٹس',
+  'reportsSubtitle': 'آمدنی، آرڈرز، گاہک اور ورکشاپ کی حالت دیکھیں۔',
+  'reportsSearchHint': 'آرڈرز، گاہک یا رپورٹس تلاش کریں...',
+  'settingsSubtitle': 'اکاؤنٹ، زبان، نوٹیفکیشنز اور سسٹم ترجیحات سنبھالیں۔',
+  'settingsSearchHint': 'سیٹنگز تلاش کریں...',
+  'businessProfile': 'بزنس پروفائل',
+  'businessProfileDescription': 'Firebase users سے موجودہ صارف کی معلومات۔',
+  'fullName': 'پورا نام',
+  'email': 'ای میل',
+  'role': 'کردار',
+  'approval': 'منظوری',
+  'notSet': 'سیٹ نہیں',
+  'preferences': 'ترجیحات',
+  'preferencesDescription': 'ورک اسپیس رویہ اور زبان۔',
+  'language': 'زبان',
+  'currency': 'کرنسی',
+  'orderReminders': 'آرڈر یاد دہانی',
+  'enabled': 'فعال',
+  'off': 'بند',
+  'security': 'سیکیورٹی',
+  'securityDescription': 'اکاؤنٹ اور سیشن کنٹرولز۔',
+  'emailLogin': 'ای میل لاگ اِن',
+  'twoStepVerification': 'دو مرحلہ تصدیق',
+  'notSignedIn': 'لاگ اِن نہیں',
+  'notAvailable': 'دستیاب نہیں',
+  'approved': 'منظور شدہ',
+  'waiting': 'زیر التوا',
+};
+
+final _pashto = {
+  ..._english,
+  'brandCaption': 'پریمیم خیاطي سافټویر',
+  'brandHeadline': 'له لومړۍ اندازې تر وروستي آرډر پورې خپله خیاطي اداره کړئ.',
+  'brandDescription':
+      'TailorFlow د پیرودونکو، آرډرونو، رسیدونو او وختونو تنظیم اسانه کوي.',
+  'loginTitle': 'بېرته ښه راغلاست',
+  'loginSubtitle': 'د ورکشاپ مدیریت لپاره ایمیل او پاسورډ سره ننوځئ.',
+  'signupTitle': 'اکاونټ جوړ کړئ',
+  'signupSubtitle': 'آرډرونه، پیرودونکي او رسیدونه تنظیمول پیل کړئ.',
+  'emailLabel': 'د کار ایمیل',
+  'passwordLabel': 'پاسورډ',
+  'passwordHint': 'خپل پاسورډ ولیکئ',
+  'nameLabel': 'بشپړ نوم',
+  'loginButton': 'ننوتل',
+  'signupButton': 'اکاونټ جوړول',
+  'forgotPassword': 'پاسورډ مو هېر شوی؟',
+  'dashboardSearchHint': 'آرډرونه، پیرودونکي یا رسیدونه ولټوئ...',
+  'dashboardGreeting': 'ښه راغلاست، احمد',
+  'dashboardSubtitle': 'دا ستاسو د خیاطي ورکشاپ ژوندی لنډیز دی.',
+  'newCustomer': 'نوی پیرودونکی',
+  'newOrder': 'نوی آرډر',
+  'masterTailor': 'ماسټر خیاط',
+  'dashboard': 'ډشبورډ',
+  'customers': 'پیرودونکي',
+  'orders': 'آرډرونه',
+  'measurements': 'اندازې',
+  'invoices': 'رسیدونه',
+  'reports': 'رپورټونه',
+  'settings': 'تنظیمات',
+  'clientDirectory': 'د پیرودونکو لست',
+  'customerManagement': 'د پیرودونکو مدیریت',
+  'customerSubtitle': 'پیرودونکي، تاریخچه او د اندازو پروفایلونه اداره کړئ.',
+  'customerSearchHint': 'په نوم، فون یا آی ډي پیرودونکی ولټوئ...',
+  'createNewOrder': 'نوی آرډر جوړ کړئ',
+  'newOrderSubtitle': 'پیرودونکی، ټوکر، رنګونه، اندازې او تفصیل وټاکئ.',
+  'newOrderSearchHint': 'آرډرونه یا پیرودونکي ولټوئ...',
+  'customer': 'پیرودونکی',
+  'fabric': 'ټوکر',
+  'measures': 'اندازې',
+  'details': 'تفصیل',
+  'wool': 'وړۍ',
+  'cotton': 'کاټن',
+  'linen': 'لینن',
+  'silk': 'ورېښم',
+  'orderManagement': 'د آرډر مدیریت',
+  'orderSubtitle': 'د ورکشاپ ټول آرډرونه د تولید پړاوونو کې اداره کړئ.',
+  'orderSearchHint': 'آرډرونه یا پیرودونکي ولټوئ...',
+  'all': 'ټول',
+  'today': 'نن',
+  'pending': 'انتظار',
+  'ready': 'چمتو',
+  'urgent': 'بیړنی',
+  'invoiceManagement': 'د رسیدونو مدیریت',
+  'invoiceSubtitle': 'رسیدونه، حالتونه او تفصیل وګورئ.',
+  'invoiceSearchHint': 'رسیدونه ولټوئ...',
+  'reportsTitle': 'د کاروبار راپورونه',
+  'reportsSubtitle': 'عاید، آرډرونه، پیرودونکي او ورکشاپ وڅارئ.',
+  'settingsSubtitle': 'اکاونټ، ژبه، خبرتیاوې او سیسټم تنظیمات اداره کړئ.',
+  'businessProfile': 'د کاروبار پروفایل',
+  'preferences': 'غوره توبونه',
+  'language': 'ژبه',
+  'currency': 'اسعار',
+  'security': 'امنیت',
+  'fullName': 'بشپړ نوم',
+  'email': 'ایمیل',
+  'role': 'رول',
+  'approval': 'منظوري',
+  'notSet': 'نه دی ټاکل شوی',
+  'enabled': 'فعال',
+  'off': 'بند',
+  'notSignedIn': 'نه یاست ننوتلي',
+  'notAvailable': 'نشته',
+  'approved': 'منظور',
+  'waiting': 'انتظار',
+};
+
+final _localizedValues = {
+  AppLanguage.english: _english,
+  AppLanguage.urdu: _urdu,
+  AppLanguage.pashto: _pashto,
+};

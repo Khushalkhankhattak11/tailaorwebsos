@@ -15,20 +15,20 @@ void main() {
     await tester.pumpWidget(testApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('Create your account'), findsNothing);
-    expect(find.text('Full name'), findsNothing);
+    expect(find.text('خوش آمدید'), findsOneWidget);
+    expect(find.text('اکاؤنٹ بنائیں'), findsNothing);
+    expect(find.text('پورا نام'), findsNothing);
 
     await tester.tap(find.text('Signup'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Create your account'), findsOneWidget);
-    expect(find.text('Full name'), findsOneWidget);
+    expect(find.text('اکاؤنٹ بنائیں'), findsWidgets);
+    expect(find.text('پورا نام'), findsOneWidget);
 
     await tester.tap(find.text('Login'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('خوش آمدید'), findsOneWidget);
   });
 
   testWidgets('auth screen submits with email and password only', (
@@ -42,10 +42,10 @@ void main() {
 
     await tester.enterText(find.byType(EditableText).at(0), 'owner@test.com');
     await tester.enterText(find.byType(EditableText).at(1), 'secret123');
-    await tester.tap(find.text('Sign in'));
+    await tester.tap(find.text('لاگ اِن'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back, Ahmed'), findsOneWidget);
+    expect(find.text('خوش آمدید، احمد'), findsOneWidget);
     expect(find.text('Active Orders'), findsOneWidget);
     expect(find.text('Google'), findsNothing);
   });
@@ -56,7 +56,7 @@ void main() {
 
     await tester.enterText(find.byType(EditableText).at(0), 'owner@test.com');
     await tester.enterText(find.byType(EditableText).at(1), 'secret123');
-    await tester.tap(find.text('Sign in'));
+    await tester.tap(find.text('لاگ اِن'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Menu'));
@@ -64,7 +64,7 @@ void main() {
     await tester.tap(find.text('Logout'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('خوش آمدید'), findsOneWidget);
   });
 
   testWidgets('drawer navigates to dynamic app sections', (
@@ -75,39 +75,42 @@ void main() {
 
     await tester.enterText(find.byType(EditableText).at(0), 'owner@test.com');
     await tester.enterText(find.byType(EditableText).at(1), 'secret123');
-    await tester.tap(find.text('Sign in'));
+    await tester.tap(find.text('لاگ اِن'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Customers'));
+    await tester.tap(find.text('گاہک'));
     await tester.pumpAndSettle();
-    expect(find.text('Customer Management'), findsOneWidget);
+    expect(find.text('گاہک مینجمنٹ'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New Order'));
+    await tester.tap(find.text('نیا آرڈر'));
     await tester.pumpAndSettle();
-    expect(find.text('Select or Create Customer'), findsOneWidget);
+    expect(find.text('Create Customer'), findsOneWidget);
     expect(find.text('Continue to Fabric'), findsOneWidget);
-    await tester.tap(find.text('New Profile'));
-    await tester.pumpAndSettle();
     expect(find.text('Phone Number'), findsOneWidget);
     expect(find.text('Serial Number'), findsOneWidget);
-    await tester.ensureVisible(find.text('Continue to Fabric'));
-    await tester.tap(find.text('Continue to Fabric'));
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Khan');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Phone Number'),
+      '03001234567',
+    );
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Fabric & Colors'), findsOneWidget);
-    expect(find.text('Black'), findsOneWidget);
-    expect(find.text('Gold'), findsOneWidget);
+    expect(find.text('کالا'), findsOneWidget);
+    expect(find.text('سنہری'), findsOneWidget);
     await tester.enterText(
       find.widgetWithText(TextField, 'Fabric Price'),
       '3500',
     );
     await tester.pumpAndSettle();
     expect(find.text('Rs. 3,500'), findsWidgets);
-    await tester.ensureVisible(find.text('Maroon'));
-    await tester.tap(find.text('Maroon'));
+    await tester.ensureVisible(find.text('میرون'));
+    await tester.tap(find.text('میرون'));
     await tester.pumpAndSettle();
     expect(find.text('2 selected'), findsOneWidget);
     await tester.ensureVisible(find.text('Next'));
@@ -126,7 +129,7 @@ void main() {
     await tester.ensureVisible(find.text('Continue to Details'));
     await tester.tap(find.text('Continue to Details'));
     await tester.pumpAndSettle();
-    expect(find.text('Measurement Price'), findsWidgets);
+    expect(find.text('Payment'), findsWidgets);
     expect(find.text('Special Instructions'), findsOneWidget);
     expect(find.text('Order Timeline'), findsOneWidget);
     expect(find.text('Urgent Order'), findsOneWidget);
@@ -134,31 +137,31 @@ void main() {
     await tester.ensureVisible(find.text('Complete Order & Generate Invoice'));
     await tester.tap(find.text('Complete Order & Generate Invoice'));
     await tester.pumpAndSettle();
-    expect(find.text('Select or Create Customer'), findsOneWidget);
+    expect(find.text('Create Customer'), findsOneWidget);
     expect(find.text('Rs. 3,500'), findsNothing);
 
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Orders'));
+    await tester.tap(find.text('آرڈرز'));
     await tester.pumpAndSettle();
-    expect(find.text('Order Management'), findsOneWidget);
+    expect(find.text('آرڈر مینجمنٹ'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Invoices'));
+    await tester.tap(find.text('رسیدیں'));
     await tester.pumpAndSettle();
-    expect(find.text('Invoices Management'), findsOneWidget);
+    expect(find.text('رسید مینجمنٹ'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Reports'));
+    await tester.tap(find.text('رپورٹس'));
     await tester.pumpAndSettle();
-    expect(find.text('Business Reports & Analytics'), findsOneWidget);
+    expect(find.text('کاروباری رپورٹس'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.text('سیٹنگز'));
     await tester.pumpAndSettle();
-    expect(find.text('Business Profile'), findsOneWidget);
+    expect(find.text('بزنس پروفائل'), findsWidgets);
   });
 }

@@ -1,0 +1,1 @@
+void printReceiptHtml(String html) {}

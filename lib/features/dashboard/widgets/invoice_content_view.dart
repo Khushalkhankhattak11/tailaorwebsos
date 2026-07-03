@@ -10,7 +10,9 @@ class InvoiceContentView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final selectedInvoice = content.invoices.first;
+    final selectedInvoice = content.invoices.isEmpty
+        ? null
+        : content.invoices.first;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -34,7 +36,9 @@ class InvoiceContentView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            if (isWide)
+            if (selectedInvoice == null)
+              const _EmptyInvoices()
+            else if (isWide)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -63,6 +67,27 @@ class InvoiceContentView extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _EmptyInvoices extends StatelessWidget {
+  const _EmptyInvoices();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.78),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.outlineVariant),
+      ),
+      child: const Text(
+        'No invoices have been created yet.',
+        style: TextStyle(color: AppColors.onSurfaceVariant),
+      ),
     );
   }
 }
@@ -190,6 +215,19 @@ class _InvoiceCard extends StatelessWidget {
               ),
             ],
           ),
+          if (invoice.paymentReceived.isNotEmpty ||
+              invoice.remainingPayment.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Paid ${_fallbackMoney(invoice.paymentReceived)} | Remaining ${_fallbackMoney(invoice.remainingPayment)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: AppColors.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -263,6 +301,14 @@ class _InvoicePaper extends StatelessWidget {
           const SizedBox(height: 32),
           _InvoiceLine(label: 'Bill To', value: invoice.customer),
           _InvoiceLine(label: 'Invoice Date', value: invoice.date),
+          _InvoiceLine(
+            label: 'Payment Paid',
+            value: _fallbackMoney(invoice.paymentReceived),
+          ),
+          _InvoiceLine(
+            label: 'Remaining',
+            value: _fallbackMoney(invoice.remainingPayment),
+          ),
           const Divider(height: 32, color: AppColors.outlineVariant),
           Row(
             children: [
@@ -298,6 +344,15 @@ class _InvoicePaper extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
+                const SizedBox(height: 8),
+                Text(
+                  'Paid ${_fallbackMoney(invoice.paymentReceived)}',
+                  style: const TextStyle(color: AppColors.success),
+                ),
+                Text(
+                  'Remaining ${_fallbackMoney(invoice.remainingPayment)}',
+                  style: const TextStyle(color: AppColors.error),
+                ),
               ],
             ),
           ),
@@ -306,6 +361,8 @@ class _InvoicePaper extends StatelessWidget {
     );
   }
 }
+
+String _fallbackMoney(String value) => value.trim().isEmpty ? 'PKR 0' : value;
 
 class _InvoiceLine extends StatelessWidget {
   const _InvoiceLine({required this.label, required this.value});
