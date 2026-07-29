@@ -4,9 +4,15 @@ import '../../../core/config/app_content.dart';
 import '../../../core/theme/app_colors.dart';
 
 class RecentOrdersPanel extends StatelessWidget {
-  const RecentOrdersPanel({super.key, required this.orders, this.onViewAll});
+  const RecentOrdersPanel({
+    super.key,
+    required this.orders,
+    required this.language,
+    this.onViewAll,
+  });
 
   final List<RecentOrder> orders;
+  final AppLanguage language;
   final VoidCallback? onViewAll;
 
   @override
@@ -26,28 +32,33 @@ class RecentOrdersPanel extends StatelessWidget {
             child: Row(
               children: [
                 Text(
-                  'Recent Orders',
+                  _recentText(language, 'recentOrders'),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: AppColors.onSurface,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const Spacer(),
-                TextButton(onPressed: onViewAll, child: const Text('View all')),
+                TextButton(
+                  onPressed: onViewAll,
+                  child: Text(_recentText(language, 'viewAll')),
+                ),
               ],
             ),
           ),
           const Divider(height: 1, color: AppColors.outlineVariant),
           if (orders.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(20),
+            Padding(
+              padding: const EdgeInsets.all(20),
               child: Text(
-                'No recent orders yet.',
-                style: TextStyle(color: AppColors.onSurfaceVariant),
+                _recentText(language, 'noRecentOrders'),
+                style: const TextStyle(color: AppColors.onSurfaceVariant),
               ),
             )
           else
-            ...orders.map((order) => _OrderRow(order: order)),
+            ...orders.map(
+              (order) => _OrderRow(order: order, language: language),
+            ),
         ],
       ),
     );
@@ -55,9 +66,10 @@ class RecentOrdersPanel extends StatelessWidget {
 }
 
 class _OrderRow extends StatelessWidget {
-  const _OrderRow({required this.order});
+  const _OrderRow({required this.order, required this.language});
 
   final RecentOrder order;
+  final AppLanguage language;
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +113,7 @@ class _OrderRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          _StatusChip(status: order.status),
+          _StatusChip(status: order.status, language: language),
           const SizedBox(width: 12),
           SizedBox(
             width: 92,
@@ -121,9 +133,10 @@ class _OrderRow extends StatelessWidget {
 }
 
 class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status});
+  const _StatusChip({required this.status, required this.language});
 
   final String status;
+  final AppLanguage language;
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +147,7 @@ class _StatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        status,
+        _recentStatus(status, language),
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: AppColors.primary,
           fontWeight: FontWeight.w800,
@@ -142,4 +155,39 @@ class _StatusChip extends StatelessWidget {
       ),
     );
   }
+}
+
+String _recentText(AppLanguage language, String key) {
+  if (language != AppLanguage.english) {
+    return switch (key) {
+      'recentOrders' => 'Recent Orders',
+      'viewAll' => 'View all',
+      'noRecentOrders' => 'No recent orders yet.',
+      _ => key,
+    };
+  }
+  return switch (key) {
+    'recentOrders' => 'حالیہ آرڈرز',
+    'viewAll' => 'سب دیکھیں',
+    'noRecentOrders' => 'ابھی کوئی حالیہ آرڈر نہیں۔',
+    _ => key,
+  };
+}
+
+String _recentStatus(String status, AppLanguage language) {
+  if (language != AppLanguage.english) return status;
+  return switch (status.toLowerCase()) {
+    'active' => 'فعال',
+    'pending' => 'زیر التوا',
+    'cutting' => 'کٹنگ',
+    'stitching' || 'in stitching' => 'سلائی',
+    'finishing' => 'فنشنگ',
+    'ready' => 'تیار',
+    'urgent' => 'ارجنٹ',
+    'normal' => 'نارمل',
+    'paid' => 'ادا شدہ',
+    'partial' => 'جزوی',
+    'unpaid' => 'غیر ادا شدہ',
+    _ => status,
+  };
 }

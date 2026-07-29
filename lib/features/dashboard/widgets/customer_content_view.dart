@@ -5,9 +5,16 @@ import '../../../core/theme/app_colors.dart';
 import 'stat_card.dart';
 
 class CustomerContentView extends StatelessWidget {
-  const CustomerContentView({super.key, required this.content});
+  const CustomerContentView({
+    super.key,
+    required this.content,
+    required this.language,
+    required this.onCustomerDeleted,
+  });
 
   final CustomerContent content;
+  final AppLanguage language;
+  final Future<void> Function(CustomerRecord customer) onCustomerDeleted;
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +25,11 @@ class CustomerContentView extends StatelessWidget {
         const SizedBox(height: 24),
         _CustomerStats(stats: content.stats),
         const SizedBox(height: 24),
-        _CustomerList(customers: content.customers),
+        _CustomerList(
+          customers: content.customers,
+          language: language,
+          onCustomerDeleted: onCustomerDeleted,
+        ),
       ],
     );
   }
@@ -121,9 +132,15 @@ class _CustomerStats extends StatelessWidget {
 }
 
 class _CustomerList extends StatelessWidget {
-  const _CustomerList({required this.customers});
+  const _CustomerList({
+    required this.customers,
+    required this.language,
+    required this.onCustomerDeleted,
+  });
 
   final List<CustomerRecord> customers;
+  final AppLanguage language;
+  final Future<void> Function(CustomerRecord customer) onCustomerDeleted;
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +157,7 @@ class _CustomerList extends StatelessWidget {
             child: Row(
               children: [
                 Text(
-                  'Customer Directory',
+                  _customerText(language, 'customerDirectory'),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: AppColors.onSurface,
                     fontWeight: FontWeight.w800,
@@ -157,15 +174,21 @@ class _CustomerList extends StatelessWidget {
           ),
           const Divider(height: 1, color: AppColors.outlineVariant),
           if (customers.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(20),
+            Padding(
+              padding: const EdgeInsets.all(20),
               child: Text(
-                'No customers have been added yet.',
-                style: TextStyle(color: AppColors.onSurfaceVariant),
+                _customerText(language, 'noCustomers'),
+                style: const TextStyle(color: AppColors.onSurfaceVariant),
               ),
             )
           else
-            ...customers.map((customer) => _CustomerRow(customer: customer)),
+            ...customers.map(
+              (customer) => _CustomerRow(
+                customer: customer,
+                language: language,
+                onDeleted: onCustomerDeleted,
+              ),
+            ),
         ],
       ),
     );
@@ -173,9 +196,44 @@ class _CustomerList extends StatelessWidget {
 }
 
 class _CustomerRow extends StatelessWidget {
-  const _CustomerRow({required this.customer});
+  const _CustomerRow({
+    required this.customer,
+    required this.language,
+    required this.onDeleted,
+  });
 
   final CustomerRecord customer;
+  final AppLanguage language;
+  final Future<void> Function(CustomerRecord customer) onDeleted;
+
+  Future<void> _confirmDelete(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text(_customerText(language, 'deleteTitle')),
+          content: Text(
+            language == AppLanguage.english
+                ? 'یہ ${customer.name} اور اس کے تمام آرڈرز، رسیدیں اور پیمائشیں حذف کر دے گا۔'
+                : 'This will delete ${customer.name} and all related orders, invoices, and measurements.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(_customerText(language, 'no')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+              child: Text(_customerText(language, 'yes')),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !context.mounted) return;
+    await onDeleted(customer);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -223,16 +281,28 @@ class _CustomerRow extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              customer.lastOrder,
+              _localizedCustomerValue(language, customer.lastOrder),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: AppColors.onSurfaceVariant),
             ),
           ),
           const SizedBox(width: 12),
-          _SmallChip(label: customer.totalOrders),
+          _SmallChip(
+            label: _localizedCustomerValue(language, customer.totalOrders),
+          ),
           const SizedBox(width: 8),
-          _SmallChip(label: customer.status, highlighted: true),
+          _SmallChip(
+            label: _localizedCustomerValue(language, customer.status),
+            highlighted: true,
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Delete customer',
+            onPressed: () => _confirmDelete(context),
+            icon: const Icon(Icons.delete_outline),
+            color: AppColors.error,
+          ),
         ],
       ),
     );
@@ -264,4 +334,40 @@ class _SmallChip extends StatelessWidget {
       ),
     );
   }
+}
+
+String _customerText(AppLanguage language, String key) {
+  if (language != AppLanguage.english) {
+    return switch (key) {
+      'customerDirectory' => 'Customer Directory',
+      'noCustomers' => 'No customers have been added yet.',
+      'deleteTitle' => 'Are you sure to delete?',
+      'no' => 'No',
+      'yes' => 'Yes',
+      _ => key,
+    };
+  }
+  return switch (key) {
+    'customerDirectory' => 'گاہکوں کی فہرست',
+    'noCustomers' => 'ابھی کوئی گاہک شامل نہیں کیا گیا۔',
+    'deleteTitle' => 'کیا آپ واقعی حذف کرنا چاہتے ہیں؟',
+    'no' => 'نہیں',
+    'yes' => 'ہاں',
+    _ => key,
+  };
+}
+
+String _localizedCustomerValue(AppLanguage language, String value) {
+  if (language != AppLanguage.english) return value;
+  final normalized = value.toLowerCase();
+  if (normalized == 'no orders yet') return 'ابھی کوئی آرڈر نہیں';
+  final orderCount = RegExp(r'^(\d+)\s+orders?$').firstMatch(normalized);
+  if (orderCount != null) return '${orderCount.group(1)} آرڈرز';
+  return switch (normalized) {
+    'active' => 'فعال',
+    'inactive' => 'غیر فعال',
+    'pending' => 'زیر التوا',
+    'ready' => 'تیار',
+    _ => value,
+  };
 }

@@ -4,12 +4,14 @@ import 'package:provider/provider.dart';
 import '../../../core/config/app_content.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/view_models/auth_view_model.dart';
+import '../view_models/dashboard_view_model.dart';
 
 class AppShellSidebar extends StatelessWidget {
   const AppShellSidebar({
     super.key,
     required this.brand,
     required this.items,
+    required this.language,
     required this.selectedItemId,
     required this.onItemSelected,
     required this.expanded,
@@ -17,6 +19,7 @@ class AppShellSidebar extends StatelessWidget {
 
   final BrandContent brand;
   final List<NavItem> items;
+  final AppLanguage language;
   final String selectedItemId;
   final ValueChanged<String> onItemSelected;
   final bool expanded;
@@ -24,6 +27,9 @@ class AppShellSidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!expanded) return const SizedBox.shrink();
+
+    final dashboardViewModel = context.watch<DashboardViewModel>();
+    final displayShopName = dashboardViewModel.shopName;
 
     return Material(
       color: AppColors.surface,
@@ -53,7 +59,7 @@ class AppShellSidebar extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        brand.name,
+                        displayShopName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -62,7 +68,7 @@ class AppShellSidebar extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        brand.caption,
+                        _localizedCaption(language, brand.caption),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -84,6 +90,7 @@ class AppShellSidebar extends StatelessWidget {
                   final item = items[index];
                   return _NavTile(
                     item: item,
+                    language: language,
                     selected: item.id == selectedItemId,
                     onTap: () => onItemSelected(item.id),
                   );
@@ -97,7 +104,7 @@ class AppShellSidebar extends StatelessWidget {
                 await context.read<AuthViewModel>().logout();
               },
               icon: const Icon(Icons.logout),
-              label: const Text('Logout'),
+              label: Text(_sidebarText(language, 'logout')),
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.error,
                 alignment: Alignment.centerLeft,
@@ -113,16 +120,36 @@ class AppShellSidebar extends StatelessWidget {
   }
 }
 
+String _localizedCaption(AppLanguage language, String caption) {
+  // Urdu code commented out - English only
+  return caption;
+}
+
+String _sidebarText(AppLanguage language, String key) {
+  // Urdu code commented out - English only
+  return switch (key) {
+    'logout' => 'Logout',
+    _ => key,
+  };
+}
+
 class _NavTile extends StatelessWidget {
   const _NavTile({
     required this.item,
+    required this.language,
     required this.selected,
     required this.onTap,
   });
 
   final NavItem item;
+  final AppLanguage language;
   final bool selected;
   final VoidCallback onTap;
+
+  String _localizedNavLabel(AppLanguage language, String id, String fallback) {
+    // Urdu code commented out - English only
+    return fallback;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +166,7 @@ class _NavTile extends StatelessWidget {
           color: selected ? AppColors.primary : AppColors.onSurfaceVariant,
         ),
         title: Text(
-          item.label,
+          _localizedNavLabel(language, item.id, item.label),
           style: TextStyle(
             color: selected ? AppColors.primary : AppColors.onSurfaceVariant,
             fontWeight: selected ? FontWeight.w800 : FontWeight.w600,

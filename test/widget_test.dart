@@ -46,7 +46,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('خوش آمدید، احمد'), findsOneWidget);
-    expect(find.text('Active Orders'), findsOneWidget);
+    expect(find.text('فعال آرڈرز'), findsOneWidget);
     expect(find.text('Google'), findsNothing);
   });
 
@@ -61,7 +61,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Logout'));
+    await tester.tap(find.text('لاگ آؤٹ'));
     await tester.pumpAndSettle();
 
     expect(find.text('خوش آمدید'), findsOneWidget);
@@ -88,23 +88,23 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('نیا آرڈر'));
     await tester.pumpAndSettle();
-    expect(find.text('Create Customer'), findsOneWidget);
-    expect(find.text('Continue to Fabric'), findsOneWidget);
-    expect(find.text('Phone Number'), findsOneWidget);
-    expect(find.text('Serial Number'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Khan');
+    expect(find.text('گاہک بنائیں'), findsOneWidget);
+    expect(find.text('کپڑے پر جائیں'), findsOneWidget);
+    expect(find.text('فون نمبر'), findsOneWidget);
+    expect(find.text('سیریل نمبر'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'نام'), 'Khan');
     await tester.enterText(
-      find.widgetWithText(TextField, 'Phone Number'),
+      find.widgetWithText(TextField, 'فون نمبر'),
       '03001234567',
     );
-    await tester.ensureVisible(find.text('Save'));
-    await tester.tap(find.text('Save'));
+    await tester.ensureVisible(find.text('محفوظ کریں'));
+    await tester.tap(find.text('محفوظ کریں'));
     await tester.pumpAndSettle();
-    expect(find.text('Fabric & Colors'), findsOneWidget);
+    expect(find.text('کپڑا اور رنگ'), findsOneWidget);
     expect(find.text('کالا'), findsOneWidget);
     expect(find.text('سنہری'), findsOneWidget);
     await tester.enterText(
-      find.widgetWithText(TextField, 'Fabric Price'),
+      find.widgetWithText(TextField, 'کپڑے کی قیمت'),
       '3500',
     );
     await tester.pumpAndSettle();
@@ -112,22 +112,24 @@ void main() {
     await tester.ensureVisible(find.text('میرون'));
     await tester.tap(find.text('میرون'));
     await tester.pumpAndSettle();
-    expect(find.text('2 selected'), findsOneWidget);
-    await tester.ensureVisible(find.text('Next'));
-    await tester.tap(find.text('Next'));
+    expect(find.text('2 منتخب'), findsOneWidget);
+    await tester.ensureVisible(find.text('اگلا'));
+    await tester.tap(find.text('اگلا'));
     await tester.pumpAndSettle();
-    expect(find.text('Add Measurements'), findsOneWidget);
-    expect(find.text('Measurement Template'), findsOneWidget);
-    expect(find.text('Adult Male'), findsOneWidget);
+    expect(find.text('پیمائشیں شامل کریں'), findsOneWidget);
+    expect(find.text('پیمائش ٹیمپلیٹ'), findsOneWidget);
+    expect(find.text('بالغ مرد'), findsOneWidget);
     expect(find.text('Kameez / قمیض'), findsOneWidget);
     expect(find.text('Shalwar / شلوار'), findsOneWidget);
-    expect(find.text('STYLING PREFERENCES'), findsOneWidget);
-    expect(find.text('ADDITIONAL NOTES'), findsOneWidget);
+    expect(find.text('اسٹائل ترجیحات'), findsOneWidget);
+    expect(find.text('اضافی نوٹس'), findsOneWidget);
     expect(find.text('Front\nPocket'), findsOneWidget);
-    expect(find.textContaining('Loose fit'), findsOneWidget);
-    expect(find.text('Continue to Details'), findsOneWidget);
-    await tester.ensureVisible(find.text('Continue to Details'));
-    await tester.tap(find.text('Continue to Details'));
+    expect(find.textContaining('شلوار ڈھیلی'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, '12');
+    await tester.pumpAndSettle();
+    expect(find.text('تفصیل پر جائیں'), findsOneWidget);
+    await tester.ensureVisible(find.text('تفصیل پر جائیں'));
+    await tester.tap(find.text('تفصیل پر جائیں'));
     await tester.pumpAndSettle();
     expect(find.text('Payment'), findsWidgets);
     expect(find.text('Special Instructions'), findsOneWidget);
@@ -137,7 +139,7 @@ void main() {
     await tester.ensureVisible(find.text('Complete Order & Generate Invoice'));
     await tester.tap(find.text('Complete Order & Generate Invoice'));
     await tester.pumpAndSettle();
-    expect(find.text('Create Customer'), findsOneWidget);
+    expect(find.text('گاہک بنائیں'), findsOneWidget);
     expect(find.text('Rs. 3,500'), findsNothing);
 
     await tester.tap(find.byTooltip('Menu'));

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
 enum AppLanguage {
-  urdu('اردو'),
-  pashto('پښتو'),
   english('English');
 
   const AppLanguage(this.label);
@@ -285,11 +283,13 @@ class OrderRecord {
     required this.status,
     required this.priority,
     required this.measurement,
+    this.customerId = '',
     this.paymentReceived = '',
     this.remainingPayment = '',
     this.deliveryDate = '',
     this.instructions = '',
     this.urgent = false,
+    this.measurementTemplate = '',
     this.stylingPreferences = const {},
   });
 
@@ -301,11 +301,13 @@ class OrderRecord {
   final String status;
   final String priority;
   final String measurement;
+  final String customerId;
   final String paymentReceived;
   final String remainingPayment;
   final String deliveryDate;
   final String instructions;
   final bool urgent;
+  final String measurementTemplate;
   final Map<String, bool> stylingPreferences;
 
   OrderRecord copyWith({
@@ -317,11 +319,13 @@ class OrderRecord {
     String? status,
     String? priority,
     String? measurement,
+    String? customerId,
     String? paymentReceived,
     String? remainingPayment,
     String? deliveryDate,
     String? instructions,
     bool? urgent,
+    String? measurementTemplate,
     Map<String, bool>? stylingPreferences,
   }) {
     return OrderRecord(
@@ -333,11 +337,13 @@ class OrderRecord {
       status: status ?? this.status,
       priority: priority ?? this.priority,
       measurement: measurement ?? this.measurement,
+      customerId: customerId ?? this.customerId,
       paymentReceived: paymentReceived ?? this.paymentReceived,
       remainingPayment: remainingPayment ?? this.remainingPayment,
       deliveryDate: deliveryDate ?? this.deliveryDate,
       instructions: instructions ?? this.instructions,
       urgent: urgent ?? this.urgent,
+      measurementTemplate: measurementTemplate ?? this.measurementTemplate,
       stylingPreferences: stylingPreferences ?? this.stylingPreferences,
     );
   }
@@ -365,6 +371,7 @@ class InvoiceRecord {
     required this.description,
     required this.amount,
     required this.status,
+    this.customerId = '',
     this.paymentReceived = '',
     this.remainingPayment = '',
   });
@@ -375,6 +382,7 @@ class InvoiceRecord {
   final String description;
   final String amount;
   final String status;
+  final String customerId;
   final String paymentReceived;
   final String remainingPayment;
 }
@@ -457,7 +465,7 @@ class SettingsItem {
 }
 
 class AppContentRepository {
-  AppContent load({AppLanguage language = AppLanguage.urdu}) {
+  AppContent load({AppLanguage language = AppLanguage.english}) {
     String t(String key) => _localizedValues[language]?[key] ?? key;
 
     return AppContent(
@@ -620,19 +628,14 @@ class AppContentRepository {
           ),
         ],
         measurements: [
-          MeasurementInput(label: t('shoulder'), value: '', unit: '"'),
-          MeasurementInput(label: t('chest'), value: '', unit: '"'),
-          MeasurementInput(label: t('sleeve'), value: '', unit: '"'),
           MeasurementInput(label: t('length'), value: '', unit: '"'),
-          MeasurementInput(label: t('waist'), value: '', unit: '"'),
+          MeasurementInput(label: t('sleeve'), value: '', unit: '"'),
+          MeasurementInput(label: t('shoulder'), value: '', unit: '"'),
           MeasurementInput(label: t('neck'), value: '', unit: '"'),
+          MeasurementInput(label: t('chest'), value: '', unit: '"'),
+          MeasurementInput(label: t('waist'), value: '', unit: '"'),
           MeasurementInput(label: t('hip'), value: '', unit: '"'),
-          MeasurementInput(label: t('armhole'), value: '', unit: '"'),
-          MeasurementInput(label: t('collar'), value: '', unit: '"'),
           MeasurementInput(label: t('shalwarLength'), value: '', unit: '"'),
-          MeasurementInput(label: t('waistPanja'), value: '', unit: '"'),
-          MeasurementInput(label: t('shalwarHip'), value: '', unit: '"'),
-          MeasurementInput(label: t('thigh'), value: '', unit: '"'),
           MeasurementInput(label: t('bottomPancha'), value: '', unit: '"'),
         ],
         customerId: '#CUST-8821',
@@ -793,20 +796,15 @@ const _english = {
   'olive': 'Olive',
   'slate': 'Slate',
   'gold': 'Gold',
-  'shoulder': 'Shoulder',
-  'chest': 'Chest',
-  'sleeve': 'Sleeve',
-  'length': 'Length',
-  'waist': 'Waist',
-  'neck': 'Neck',
-  'hip': 'Hip',
-  'armhole': 'Armhole',
-  'collar': 'Collar',
-  'shalwarLength': 'Shalwar Length',
-  'waistPanja': 'Waist / Panja',
-  'shalwarHip': 'Shalwar Hip',
-  'thigh': 'Thigh',
-  'bottomPancha': 'Bottom (Pancha)',
+  'length': '1. Length (Kameez)',
+  'sleeve': '2. Sleeve',
+  'shoulder': '3. Shoulder',
+  'neck': '4. Neck',
+  'chest': '6. Chest',
+  'waist': '7. Waist',
+  'hip': '8. Ghera (Hip)',
+  'shalwarLength': '9. Shalwar Length',
+  'bottomPancha': '10. Bottom (Pancha)',
   'orderManagement': 'Order Management',
   'orderSubtitle':
       'Track and manage bespoke tailoring commissions across your workshop.',
@@ -850,197 +848,9 @@ const _english = {
   'waiting': 'Pending',
 };
 
-final _urdu = {
-  ..._english,
-  'brandCaption': 'پریمیم ٹیلرنگ سافٹ ویئر',
-  'brandHeadline': 'پہلی پیمائش سے آخری آرڈر تک اپنی درزی شاپ سنبھالیں۔',
-  'brandDescription':
-      'TailorFlow گاہکوں، آرڈرز، رسیدوں اور ڈیڈ لائنز کو منظم رکھتا ہے۔',
-  'loginTitle': 'خوش آمدید',
-  'loginSubtitle':
-      'اپنی ورکشاپ چلانے کے لیے ای میل اور پاس ورڈ سے لاگ اِن کریں۔',
-  'signupTitle': 'اکاؤنٹ بنائیں',
-  'signupSubtitle': 'آرڈرز، گاہکوں اور رسیدوں کو منظم کرنا شروع کریں۔',
-  'emailLabel': 'کام کی ای میل',
-  'passwordLabel': 'پاس ورڈ',
-  'passwordHint': 'اپنا پاس ورڈ درج کریں',
-  'nameLabel': 'پورا نام',
-  'loginButton': 'لاگ اِن',
-  'signupButton': 'اکاؤنٹ بنائیں',
-  'forgotPassword': 'پاس ورڈ بھول گئے؟',
-  'dashboardSearchHint': 'آرڈرز، گاہک یا رسیدیں تلاش کریں...',
-  'dashboardGreeting': 'خوش آمدید، احمد',
-  'dashboardSubtitle': 'یہ آپ کی ٹیلرنگ ورکشاپ کا لائیو جائزہ ہے۔',
-  'newCustomer': 'نیا گاہک',
-  'newOrder': 'نیا آرڈر',
-  'masterTailor': 'ماسٹر درزی',
-  'dashboard': 'ڈیش بورڈ',
-  'customers': 'گاہک',
-  'orders': 'آرڈرز',
-  'measurements': 'پیمائشیں',
-  'invoices': 'رسیدیں',
-  'reports': 'رپورٹس',
-  'settings': 'سیٹنگز',
-  'clientDirectory': 'گاہکوں کی فہرست',
-  'customerManagement': 'گاہک مینجمنٹ',
-  'customerSubtitle': 'گاہک، تاریخ اور پیمائش پروفائلز آسانی سے سنبھالیں۔',
-  'customerSearchHint': 'نام، فون یا آئی ڈی سے گاہک تلاش کریں...',
-  'createNewOrder': 'نیا آرڈر بنائیں',
-  'newOrderSubtitle': 'گاہک، کپڑا، رنگ، پیمائش اور آرڈر تفصیل منتخب کریں۔',
-  'newOrderSearchHint': 'آرڈرز یا گاہک تلاش کریں...',
-  'customer': 'گاہک',
-  'fabric': 'کپڑا',
-  'measures': 'پیمائش',
-  'details': 'تفصیل',
-  'wool': 'اون',
-  'cotton': 'کاٹن',
-  'linen': 'لینن',
-  'silk': 'ریشم',
-  'woolDescription': 'سوٹنگ اور شیروانی کے لیے پریمیم کپڑا۔',
-  'cottonDescription': 'روزمرہ اور نیم رسمی لباس کے لیے آرام دہ کپڑا۔',
-  'linenDescription': 'گرمیوں کی ٹیلرنگ کے لیے ہلکا کپڑا۔',
-  'silkDescription': 'خاص مواقع کے لیے لگژری فنش۔',
-  'black': 'کالا',
-  'navy': 'نیوی',
-  'charcoal': 'چارکول',
-  'cream': 'کریم',
-  'maroon': 'میرون',
-  'olive': 'زیتونی',
-  'slate': 'سلیٹ',
-  'gold': 'سنہری',
-  'shoulder': 'کندھا',
-  'chest': 'چھاتی',
-  'sleeve': 'بازو',
-  'length': 'لمبائی',
-  'waist': 'کمر',
-  'neck': 'گردن',
-  'hip': 'ہپ',
-  'armhole': 'آرم ہول',
-  'collar': 'کالر',
-  'shalwarLength': 'شلوار لمبائی',
-  'waistPanja': 'نیفہ / پانچا',
-  'shalwarHip': 'شلوار ہپ',
-  'thigh': 'ران',
-  'bottomPancha': 'پائنچہ',
-  'orderManagement': 'آرڈر مینجمنٹ',
-  'orderSubtitle': 'ورکشاپ کے تمام ٹیلرنگ آرڈرز کو مرحلہ وار سنبھالیں۔',
-  'orderSearchHint': 'آرڈرز یا گاہک تلاش کریں...',
-  'all': 'سب',
-  'today': 'آج',
-  'pending': 'زیر التوا',
-  'ready': 'تیار',
-  'urgent': 'ارجنٹ',
-  'invoiceManagement': 'رسید مینجمنٹ',
-  'invoiceSubtitle': 'رسیدیں، اسٹیٹس اور تفصیل دیکھیں۔',
-  'invoiceSearchHint': 'رسیدیں تلاش کریں...',
-  'reportsTitle': 'کاروباری رپورٹس',
-  'reportsSubtitle': 'آمدنی، آرڈرز، گاہک اور ورکشاپ کی حالت دیکھیں۔',
-  'reportsSearchHint': 'آرڈرز، گاہک یا رپورٹس تلاش کریں...',
-  'settingsSubtitle': 'اکاؤنٹ، زبان، نوٹیفکیشنز اور سسٹم ترجیحات سنبھالیں۔',
-  'settingsSearchHint': 'سیٹنگز تلاش کریں...',
-  'businessProfile': 'بزنس پروفائل',
-  'businessProfileDescription': 'Firebase users سے موجودہ صارف کی معلومات۔',
-  'fullName': 'پورا نام',
-  'email': 'ای میل',
-  'role': 'کردار',
-  'approval': 'منظوری',
-  'notSet': 'سیٹ نہیں',
-  'preferences': 'ترجیحات',
-  'preferencesDescription': 'ورک اسپیس رویہ اور زبان۔',
-  'language': 'زبان',
-  'currency': 'کرنسی',
-  'orderReminders': 'آرڈر یاد دہانی',
-  'enabled': 'فعال',
-  'off': 'بند',
-  'security': 'سیکیورٹی',
-  'securityDescription': 'اکاؤنٹ اور سیشن کنٹرولز۔',
-  'emailLogin': 'ای میل لاگ اِن',
-  'twoStepVerification': 'دو مرحلہ تصدیق',
-  'notSignedIn': 'لاگ اِن نہیں',
-  'notAvailable': 'دستیاب نہیں',
-  'approved': 'منظور شدہ',
-  'waiting': 'زیر التوا',
-};
-
-final _pashto = {
-  ..._english,
-  'brandCaption': 'پریمیم خیاطي سافټویر',
-  'brandHeadline': 'له لومړۍ اندازې تر وروستي آرډر پورې خپله خیاطي اداره کړئ.',
-  'brandDescription':
-      'TailorFlow د پیرودونکو، آرډرونو، رسیدونو او وختونو تنظیم اسانه کوي.',
-  'loginTitle': 'بېرته ښه راغلاست',
-  'loginSubtitle': 'د ورکشاپ مدیریت لپاره ایمیل او پاسورډ سره ننوځئ.',
-  'signupTitle': 'اکاونټ جوړ کړئ',
-  'signupSubtitle': 'آرډرونه، پیرودونکي او رسیدونه تنظیمول پیل کړئ.',
-  'emailLabel': 'د کار ایمیل',
-  'passwordLabel': 'پاسورډ',
-  'passwordHint': 'خپل پاسورډ ولیکئ',
-  'nameLabel': 'بشپړ نوم',
-  'loginButton': 'ننوتل',
-  'signupButton': 'اکاونټ جوړول',
-  'forgotPassword': 'پاسورډ مو هېر شوی؟',
-  'dashboardSearchHint': 'آرډرونه، پیرودونکي یا رسیدونه ولټوئ...',
-  'dashboardGreeting': 'ښه راغلاست، احمد',
-  'dashboardSubtitle': 'دا ستاسو د خیاطي ورکشاپ ژوندی لنډیز دی.',
-  'newCustomer': 'نوی پیرودونکی',
-  'newOrder': 'نوی آرډر',
-  'masterTailor': 'ماسټر خیاط',
-  'dashboard': 'ډشبورډ',
-  'customers': 'پیرودونکي',
-  'orders': 'آرډرونه',
-  'measurements': 'اندازې',
-  'invoices': 'رسیدونه',
-  'reports': 'رپورټونه',
-  'settings': 'تنظیمات',
-  'clientDirectory': 'د پیرودونکو لست',
-  'customerManagement': 'د پیرودونکو مدیریت',
-  'customerSubtitle': 'پیرودونکي، تاریخچه او د اندازو پروفایلونه اداره کړئ.',
-  'customerSearchHint': 'په نوم، فون یا آی ډي پیرودونکی ولټوئ...',
-  'createNewOrder': 'نوی آرډر جوړ کړئ',
-  'newOrderSubtitle': 'پیرودونکی، ټوکر، رنګونه، اندازې او تفصیل وټاکئ.',
-  'newOrderSearchHint': 'آرډرونه یا پیرودونکي ولټوئ...',
-  'customer': 'پیرودونکی',
-  'fabric': 'ټوکر',
-  'measures': 'اندازې',
-  'details': 'تفصیل',
-  'wool': 'وړۍ',
-  'cotton': 'کاټن',
-  'linen': 'لینن',
-  'silk': 'ورېښم',
-  'orderManagement': 'د آرډر مدیریت',
-  'orderSubtitle': 'د ورکشاپ ټول آرډرونه د تولید پړاوونو کې اداره کړئ.',
-  'orderSearchHint': 'آرډرونه یا پیرودونکي ولټوئ...',
-  'all': 'ټول',
-  'today': 'نن',
-  'pending': 'انتظار',
-  'ready': 'چمتو',
-  'urgent': 'بیړنی',
-  'invoiceManagement': 'د رسیدونو مدیریت',
-  'invoiceSubtitle': 'رسیدونه، حالتونه او تفصیل وګورئ.',
-  'invoiceSearchHint': 'رسیدونه ولټوئ...',
-  'reportsTitle': 'د کاروبار راپورونه',
-  'reportsSubtitle': 'عاید، آرډرونه، پیرودونکي او ورکشاپ وڅارئ.',
-  'settingsSubtitle': 'اکاونټ، ژبه، خبرتیاوې او سیسټم تنظیمات اداره کړئ.',
-  'businessProfile': 'د کاروبار پروفایل',
-  'preferences': 'غوره توبونه',
-  'language': 'ژبه',
-  'currency': 'اسعار',
-  'security': 'امنیت',
-  'fullName': 'بشپړ نوم',
-  'email': 'ایمیل',
-  'role': 'رول',
-  'approval': 'منظوري',
-  'notSet': 'نه دی ټاکل شوی',
-  'enabled': 'فعال',
-  'off': 'بند',
-  'notSignedIn': 'نه یاست ننوتلي',
-  'notAvailable': 'نشته',
-  'approved': 'منظور',
-  'waiting': 'انتظار',
-};
+// Urdu localization dictionary disabled - English only enabled.
+// final _urdu = { ... };
 
 final _localizedValues = {
   AppLanguage.english: _english,
-  AppLanguage.urdu: _urdu,
-  AppLanguage.pashto: _pashto,
 };

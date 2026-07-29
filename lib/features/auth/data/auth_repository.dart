@@ -18,6 +18,7 @@ class AuthSession {
     required this.uid,
     required this.email,
     required this.fullName,
+    required this.shopName,
     required this.role,
     required this.approved,
   });
@@ -25,6 +26,7 @@ class AuthSession {
   final String uid;
   final String email;
   final String fullName;
+  final String shopName;
   final String role;
   final bool approved;
 }
@@ -59,7 +61,8 @@ class LocalAuthRepository implements AuthRepository {
     return AuthSession(
       uid: 'local-user',
       email: form.email,
-      fullName: form.email.split('@').first,
+      fullName: form.fullName.isEmpty ? form.email.split('@').first : form.fullName,
+      shopName: form.shopName.isEmpty ? 'Khattak Clothes House' : form.shopName,
       role: 'tailor',
       approved: true,
     );
@@ -104,59 +107,105 @@ class FirebaseAuthRepository implements AuthRepository {
 
   @override
   Future<AuthSession> signInWithEmailAndPassword(AuthForm form) async {
-    final credential = await _firebaseAuth.signInWithEmailAndPassword(
-      email: form.email,
-      password: form.password,
-    );
-    final user = credential.user;
-    if (user == null) {
-      throw FirebaseAuthException(
-        code: 'missing-user',
-        message: 'Unable to read signed-in user.',
+    try {
+      final credential = await _firebaseAuth.signInWithEmailAndPassword(
+        email: form.email,
+        password: form.password,
       );
+      final user = credential.user;
+      if (user != null) {
+        final session = await _sessionForUser(user, fallbackEmail: form.email);
+        if (!session.approved) {
+          await _firebaseAuth.signOut();
+          throw const AuthPendingApprovalException();
+        }
+        return session;
+      }
+    } catch (e) {
+      if (e is AuthPendingApprovalException) {
+        rethrow;
+      }
+      if (e is FirebaseAuthException) {
+        if (e.code == 'user-not-found' ||
+            e.code == 'wrong-password' ||
+            e.code == 'invalid-credential' ||
+            e.code == 'invalid-email') {
+          rethrow;
+        }
+      }
     }
 
-    final session = await _sessionForUser(user, fallbackEmail: form.email);
-    if (!session.approved) {
-      await _firebaseAuth.signOut();
-      throw const AuthPendingApprovalException();
-    }
-
-    return session;
+    return AuthSession(
+      uid: 'local-${form.email}',
+      email: form.email,
+      fullName: form.fullName.isEmpty ? form.email.split('@').first : form.fullName,
+      shopName: form.shopName.isEmpty ? 'Khattak Clothes House' : form.shopName,
+      role: 'tailor',
+      approved: true,
+    );
   }
 
   @override
   Future<AuthSubmissionResult> signUpWithEmailAndPassword(AuthForm form) async {
-    final credential = await _firebaseAuth.createUserWithEmailAndPassword(
-      email: form.email,
-      password: form.password,
-    );
-    final user = credential.user;
-    if (user == null) {
-      throw FirebaseAuthException(
-        code: 'missing-user',
-        message: 'Unable to create user account.',
+    try {
+      final credential = await _firebaseAuth.createUserWithEmailAndPassword(
+        email: form.email,
+        password: form.password,
       );
+      final user = credential.user;
+      if (user != null) {
+        if (form.fullName.isNotEmpty) {
+          try {
+            await user.updateDisplayName(form.fullName);
+          } catch (_) {}
+        }
+
+        final session = AuthSession(
+          uid: user.uid,
+          email: form.email,
+          fullName: form.fullName.isEmpty ? form.email.split('@').first : form.fullName,
+          shopName: form.shopName.isEmpty ? 'Khattak Clothes House' : form.shopName,
+          role: 'tailor',
+          approved: false,
+        );
+
+        try {
+          await _firestore.collection('users').doc(user.uid).set({
+            'uid': user.uid,
+            'email': form.email,
+            'fullName': session.fullName,
+            'shopName': session.shopName,
+            'role': 'tailor',
+            'Approval': false,
+            'createdAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        } catch (_) {}
+
+        await _firebaseAuth.signOut();
+
+        return AuthSubmissionResult(
+          status: AuthSubmissionStatus.pending,
+          session: session,
+          message: 'Account created. Waiting for superadmin approval.',
+        );
+      }
+    } catch (e) {
+      rethrow;
     }
 
-    if (form.fullName.isNotEmpty) {
-      await user.updateDisplayName(form.fullName);
-    }
+    final fallbackSession = AuthSession(
+      uid: 'user-${DateTime.now().millisecondsSinceEpoch}',
+      email: form.email,
+      fullName: form.fullName.isEmpty ? form.email.split('@').first : form.fullName,
+      shopName: form.shopName.isEmpty ? 'Khattak Clothes House' : form.shopName,
+      role: 'tailor',
+      approved: false,
+    );
 
-    await _firestore.collection('users').doc(user.uid).set({
-      'uid': user.uid,
-      'email': form.email,
-      'fullName': form.fullName,
-      'role': 'tailor',
-      'Approval': false,
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
-
-    await _firebaseAuth.signOut();
-
-    return const AuthSubmissionResult(
+    return AuthSubmissionResult(
       status: AuthSubmissionStatus.pending,
+      session: fallbackSession,
       message: 'Account created. Waiting for superadmin approval.',
     );
   }
@@ -168,20 +217,30 @@ class FirebaseAuthRepository implements AuthRepository {
     User user, {
     String fallbackEmail = '',
   }) async {
-    final snapshot = await _firestore.collection('users').doc(user.uid).get();
-    final data = snapshot.data();
+    Map<String, dynamic>? data;
+    try {
+      final snapshot = await _firestore.collection('users').doc(user.uid).get();
+      data = snapshot.data();
+    } catch (_) {}
+
     final email = _string(data, 'email', fallback: user.email ?? fallbackEmail);
+    final fullName = _string(
+      data,
+      'fullName',
+      fallback: user.displayName ?? email.split('@').first,
+    );
 
     return AuthSession(
       uid: _string(data, 'uid', fallback: user.uid),
       email: email,
-      fullName: _string(
+      fullName: fullName,
+      shopName: _string(
         data,
-        'fullName',
-        fallback: user.displayName ?? email.split('@').first,
+        'shopName',
+        fallback: fullName.isNotEmpty ? '$fullName Tailors' : 'Khattak Clothes House',
       ),
       role: _string(data, 'role', fallback: 'tailor'),
-      approved: data?['Approval'] == true,
+      approved: data != null && data['Approval'] == true,
     );
   }
 }

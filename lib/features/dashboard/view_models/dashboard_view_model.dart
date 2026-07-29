@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/config/app_content.dart';
+import '../../../core/platform/receipt_printer.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/dashboard_repository.dart';
 
@@ -15,14 +16,16 @@ class DashboardViewModel extends ChangeNotifier {
 
   final AppContent appContent;
   final DashboardRepository dashboardRepository;
-  AppLanguage _language = AppLanguage.urdu;
+  AppLanguage _language = AppLanguage.english;
   String _selectedSectionId = 'dashboard';
   int _newOrderStepIndex = 0;
   String _selectedFabricId = 'wool';
+  String _selectedMeasurementTemplate = 'Adult Male';
   String _selectedOrderFilter = 'All';
   String _customerSearchQuery = '';
   String? _selectedCustomerId;
   bool _urgentOrder = false;
+  bool? _withClothes;
   bool _isLoading = true;
   bool _isSavingCustomer = false;
   bool _showNewCustomerProfile = false;
@@ -33,10 +36,12 @@ class DashboardViewModel extends ChangeNotifier {
   final Set<int> _completedNewOrderSteps = {};
   final Map<String, String> _measurementDraft = {};
   final Map<String, bool> _stylingPreferences = {
-    'Side Pockets': false,
-    'Front Pocket': true,
-    'Double Stitch': false,
-    'Hard Collar': false,
+    'Front': false,
+    'Side': false,
+    'Cuff': false,
+    'Collar Ban': false,
+    'Hip': false,
+    'Pleat': false,
   };
   DashboardData _dashboardData = DashboardData.empty();
   AuthSession? _authSession;
@@ -47,13 +52,18 @@ class DashboardViewModel extends ChangeNotifier {
   final paymentReceivedController = TextEditingController();
   final deliveryDateController = TextEditingController();
   final instructionsController = TextEditingController();
+  final urgentChargeController = TextEditingController(text: '400');
 
   AppContent get _content => AppContentRepository().load(language: _language);
   AppLanguage get language => _language;
   BrandContent get brand => _content.brand;
   DashboardContent get content => _content.dashboard;
   String get adminName => _authSession?.fullName ?? content.adminName;
+  String get shopName => (_authSession?.shopName.isNotEmpty ?? false)
+      ? _authSession!.shopName
+      : 'Khattak Clothes House';
   String get adminRole => _authSession?.role ?? content.adminRole;
+  String get adminEmail => _authSession?.email ?? adminRole;
   CustomerContent get customers => _customerContent();
   NewOrderContent get newOrder => _newOrderContent();
   OrderContent get orderContent => _orderContent();
@@ -63,6 +73,7 @@ class DashboardViewModel extends ChangeNotifier {
   String get selectedSectionId => _selectedSectionId;
   int get newOrderStepIndex => _newOrderStepIndex;
   String get selectedFabricId => _selectedFabricId;
+  String get selectedMeasurementTemplate => _selectedMeasurementTemplate;
   String get fabricPrice => _fabricPrices[_selectedFabricId] ?? '0';
   Set<String> get selectedFabricIds => Set.unmodifiable(_fabricPrices.keys);
   Map<String, String> get fabricPrices => Map.unmodifiable(_fabricPrices);
@@ -74,11 +85,20 @@ class DashboardViewModel extends ChangeNotifier {
   String get customerSearchQuery => _customerSearchQuery;
   String? get selectedCustomerId => _selectedCustomerId;
   bool get urgentOrder => _urgentOrder;
-  int get urgentCharge => _urgentOrder ? 400 : 0;
+  bool? get withClothes => _withClothes;
+  int get urgentCharge =>
+      _urgentOrder ? _amountValue(urgentChargeController.text) : 0;
   int get orderTotal =>
-      _selectedFabricTotal() +
+      (_withClothes == false ? 0 : _selectedFabricTotal()) +
       _content.newOrder.baseStitchingPrice +
       urgentCharge;
+
+  void setWithClothes(bool value) {
+    if (_withClothes == value) return;
+    _withClothes = value;
+    notifyListeners();
+  }
+
   int get paymentReceived => _amountValue(paymentReceivedController.text);
   int get remainingPayment =>
       (orderTotal - paymentReceived).clamp(0, orderTotal);
@@ -92,7 +112,11 @@ class DashboardViewModel extends ChangeNotifier {
   Set<int> get completedNewOrderSteps =>
       Set.unmodifiable(_completedNewOrderSteps);
   String get selectedTitle {
-    return navItems.firstWhere((item) => item.id == _selectedSectionId).label;
+    final item = navItems.firstWhere(
+      (item) => item.id == _selectedSectionId,
+      orElse: () => navItems.first,
+    );
+    return item.label;
   }
 
   String get searchHint {
@@ -131,25 +155,36 @@ class DashboardViewModel extends ChangeNotifier {
   }
 
   void updateAuthSession(AuthSession? session) {
+    final uidChanged =
+        _authSession?.uid != session?.uid ||
+        _authSession?.shopName != session?.shopName;
     if (_authSession?.uid == session?.uid &&
         _authSession?.email == session?.email &&
         _authSession?.fullName == session?.fullName &&
+        _authSession?.shopName == session?.shopName &&
         _authSession?.role == session?.role &&
         _authSession?.approved == session?.approved) {
       return;
     }
     _authSession = session;
+    if (dashboardRepository is FirebaseDashboardRepository) {
+      (dashboardRepository as FirebaseDashboardRepository).setContext(
+        userId: session?.uid,
+        shopName: session?.shopName,
+      );
+    }
     notifyListeners();
+    if (uidChanged) {
+      _loadDashboardData();
+    }
   }
 
   void selectSection(String sectionId) {
     if (_selectedSectionId == sectionId) return;
     _selectedSectionId = sectionId;
     if (sectionId == 'new_order') {
-      _newOrderStepIndex = 0;
-      if (newCustomerIdController.text.isEmpty) {
-        newCustomerIdController.text = _newCustomerId();
-      }
+      _resetNewOrderDraft();
+      newCustomerIdController.text = _newCustomerId();
     } else if (sectionId == 'measurements') {
       _newOrderStepIndex = 2;
     }
@@ -211,13 +246,21 @@ class DashboardViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void clearNewCustomerDraft() {
+    newCustomerNameController.clear();
+    newCustomerPhoneController.clear();
+    newCustomerIdController.text = _newCustomerId();
+    _showNewCustomerProfile = false;
+    notifyListeners();
+  }
+
   Future<void> saveSelectedCustomerMeasurements() async {
     final selectedCustomer = _customerById(_selectedCustomerId);
     if (selectedCustomer == null) return;
 
     final updatedCustomer = _customerWithMeasurements(
       selectedCustomer,
-      _currentMeasurements(),
+      _nonEmptyMeasurements(_currentMeasurements()),
     );
     _replaceCustomer(updatedCustomer);
     notifyListeners();
@@ -238,6 +281,29 @@ class DashboardViewModel extends ChangeNotifier {
     await dashboardRepository.saveCustomer(updatedCustomer);
   }
 
+  Future<void> deleteCustomer(CustomerRecord customer) async {
+    _dashboardData = DashboardData(
+      customers: _dashboardData.customers
+          .where((item) => item.customerId != customer.customerId)
+          .toList(),
+      orders: _dashboardData.orders.where((order) {
+        return order.customerId != customer.customerId &&
+            order.customer != customer.name;
+      }).toList(),
+      invoices: _dashboardData.invoices.where((invoice) {
+        return invoice.customerId != customer.customerId &&
+            invoice.customer != customer.name;
+      }).toList(),
+      settings: _dashboardData.settings,
+    );
+    if (_selectedCustomerId == customer.customerId) {
+      _selectedCustomerId = null;
+      _measurementDraft.clear();
+    }
+    notifyListeners();
+    await dashboardRepository.deleteCustomer(customer);
+  }
+
   void updatePaymentReceived(String value) {
     notifyListeners();
   }
@@ -247,6 +313,10 @@ class DashboardViewModel extends ChangeNotifier {
   }
 
   void updateInstructions(String value) {
+    notifyListeners();
+  }
+
+  void updateUrgentCharge(String value) {
     notifyListeners();
   }
 
@@ -260,8 +330,28 @@ class DashboardViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void selectMeasurementTemplate(String template) {
+    if (_selectedMeasurementTemplate == template) return;
+    _selectedMeasurementTemplate = template;
+    notifyListeners();
+  }
+
   void selectNewOrderStep(int index) {
     if (_newOrderStepIndex == index) return;
+
+    final hasCustomer =
+        (_selectedCustomerId != null && _selectedCustomerId!.isNotEmpty) ||
+        newCustomerNameController.text.trim().isNotEmpty;
+    if (index > 0 && !hasCustomer) {
+      return;
+    }
+
+    final currentMeasurements = _nonEmptyMeasurements(_currentMeasurements());
+    final isDetailsStep = _withClothes == false ? (index == 2) : (index == 3);
+    if (isDetailsStep && currentMeasurements.isEmpty) {
+      return;
+    }
+
     _newOrderStepIndex = index;
     notifyListeners();
   }
@@ -272,10 +362,35 @@ class DashboardViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void completeOrderAndReset() {
+  Future<void> completeOrderAndReset() async {
     _completedNewOrderSteps.addAll({0, 1, 2, 3});
-    _saveDraftOrder();
+    final measurements = _nonEmptyMeasurements(_currentMeasurements());
+    final order = await _saveDraftOrder();
+
+    try {
+      final receiptHtml = generateReceiptHtml(
+        customerName: order.customer,
+        serial: order.orderNo,
+        date: order.deliveryDate.isEmpty ? order.date : order.deliveryDate,
+        totalAmount: order.amount,
+        paidAmount: order.paymentReceived.isEmpty
+            ? 'PKR 0'
+            : order.paymentReceived,
+        remainingAmount: order.remainingPayment.isEmpty
+            ? 'PKR 0'
+            : order.remainingPayment,
+        instructions: order.instructions,
+        measurements: measurements,
+        stylingPreferences: order.stylingPreferences,
+        withClothes: _withClothes ?? false,
+        fabricName: order.item,
+        shopName: shopName,
+      );
+      printReceiptHtml(receiptHtml);
+    } catch (_) {}
+
     _resetNewOrderDraft();
+    _selectedSectionId = 'dashboard';
     notifyListeners();
   }
 
@@ -318,9 +433,7 @@ class DashboardViewModel extends ChangeNotifier {
     final customer = CustomerRecord(
       name: name,
       phone: phone,
-      customerId: typedId.isEmpty
-          ? 'CUS-${DateTime.now().millisecondsSinceEpoch}'
-          : typedId,
+      customerId: typedId.isEmpty ? _newCustomerId() : typedId,
       lastOrder: 'No orders yet',
       totalOrders: '0 orders',
       status: 'Active',
@@ -371,7 +484,7 @@ class DashboardViewModel extends ChangeNotifier {
     final enabled = !(item.enabled ?? false);
     final value = enabled ? 'Enabled' : 'Off';
     _dashboardData = DashboardData(
-      customers: _dashboardData.customers,
+      customers: _dashboardData.customers.map(_localizedCustomer).toList(),
       orders: _dashboardData.orders,
       invoices: _dashboardData.invoices,
       settings: {
@@ -390,14 +503,33 @@ class DashboardViewModel extends ChangeNotifier {
   Future<void> _loadDashboardData() async {
     _isLoading = true;
     notifyListeners();
-    _dashboardData = await dashboardRepository.load();
+
+    if (_authSession == null || _authSession!.uid.isEmpty) {
+      _dashboardData = DashboardData.empty();
+      _isLoading = false;
+      notifyListeners();
+      return;
+    }
+
+    if (dashboardRepository is FirebaseDashboardRepository) {
+      (dashboardRepository as FirebaseDashboardRepository).setContext(
+        userId: _authSession?.uid,
+        shopName: _authSession?.shopName,
+      );
+    }
+
+    _dashboardData = await dashboardRepository.load(
+      userId: _authSession?.uid,
+      shopName: _authSession?.shopName,
+    );
     final savedLanguage = _dashboardData.settings['language']?.value;
     if (savedLanguage != null) {
       _language = AppLanguage.values.firstWhere(
         (language) => language.label == savedLanguage,
-        orElse: () => AppLanguage.urdu,
+        orElse: () => AppLanguage.english,
       );
     }
+    newCustomerIdController.text = _newCustomerId();
     _resetMeasurementDraftFromSelectedCustomer();
     _isLoading = false;
     notifyListeners();
@@ -420,17 +552,22 @@ class DashboardViewModel extends ChangeNotifier {
       });
     _completedNewOrderSteps.clear();
     _measurementDraft.clear();
+    _selectedMeasurementTemplate = 'Adult Male';
     _urgentOrder = false;
+    _withClothes = null;
     paymentReceivedController.clear();
     deliveryDateController.clear();
     instructionsController.clear();
+    urgentChargeController.text = '400';
     _stylingPreferences
       ..clear()
       ..addAll({
-        'Side Pockets': false,
-        'Front Pocket': true,
-        'Double Stitch': false,
-        'Hard Collar': false,
+        'Front': false,
+        'Side': false,
+        'Cuff': false,
+        'Collar Ban': false,
+        'Hip': false,
+        'Pleat': false,
       });
   }
 
@@ -453,19 +590,21 @@ class DashboardViewModel extends ChangeNotifier {
       stats: [
         DashboardStat(
           icon: Icons.group_outlined,
-          label: 'Total Customers',
+          label: _label('totalCustomers'),
           value: _dashboardData.customers.length.toString(),
-          trend: '${_dashboardData.customers.length} saved',
+          trend: _language == AppLanguage.english
+              ? '${_dashboardData.customers.length} محفوظ'
+              : '${_dashboardData.customers.length} saved',
         ),
         DashboardStat(
           icon: Icons.verified_user_outlined,
-          label: 'Active Clients',
+          label: _label('activeClients'),
           value: active.toString(),
           trend: _percent(active, _dashboardData.customers.length),
         ),
         DashboardStat(
           icon: Icons.history_outlined,
-          label: 'Repeat Orders',
+          label: _label('repeatOrders'),
           value: repeatOrders.toString(),
           trend: _percent(repeatOrders, _dashboardData.customers.length),
         ),
@@ -483,11 +622,15 @@ class DashboardViewModel extends ChangeNotifier {
         .toList();
     final selectedCustomer = _selectedNewOrderCustomer(customerRecords);
 
+    final stepsList = _withClothes == false
+        ? [base.steps[0], base.steps[2], base.steps[3]]
+        : base.steps;
+
     return NewOrderContent(
       title: base.title,
       subtitle: base.subtitle,
       searchHint: base.searchHint,
-      steps: base.steps,
+      steps: stepsList,
       customers: customerNames,
       customerRecords: customerRecords,
       fabrics: base.fabrics,
@@ -539,21 +682,21 @@ class DashboardViewModel extends ChangeNotifier {
       stats: [
         DashboardStat(
           icon: Icons.trending_up,
-          label: 'Revenue',
+          label: _label('revenue'),
           value: _money(totalRevenue),
-          trend: '${_dashboardData.orders.length} orders',
+          trend: _labelWithCount('ordersCount', _dashboardData.orders.length),
         ),
         DashboardStat(
           icon: Icons.shopping_bag_outlined,
-          label: 'Completed Orders',
+          label: _label('completedOrders'),
           value: completed.toString(),
           trend: _percent(completed, _dashboardData.orders.length),
         ),
         DashboardStat(
           icon: Icons.person_add_alt_outlined,
-          label: 'Customers',
+          label: _label('customers'),
           value: _dashboardData.customers.length.toString(),
-          trend: 'Live total',
+          trend: _label('liveTotal'),
         ),
       ],
       insights: _insights(totalRevenue: totalRevenue, completed: completed),
@@ -616,21 +759,25 @@ class DashboardViewModel extends ChangeNotifier {
     return [
       DashboardStat(
         icon: Icons.shopping_bag_outlined,
-        label: 'Active Orders',
+        label: _label('activeOrders'),
         value: activeOrders.toString(),
-        trend: '${_dashboardData.orders.length} total',
+        trend: _language == AppLanguage.english
+            ? 'کل ${_dashboardData.orders.length}'
+            : '${_dashboardData.orders.length} total',
       ),
       DashboardStat(
         icon: Icons.person_add_alt_outlined,
-        label: 'Total Customers',
+        label: _label('totalCustomers'),
         value: _dashboardData.customers.length.toString(),
-        trend: 'Live directory',
+        trend: _label('liveDirectory'),
       ),
       DashboardStat(
         icon: Icons.event_available_outlined,
-        label: 'Urgent Orders',
+        label: _label('urgentOrders'),
         value: urgent.toString(),
-        trend: '$urgent priority',
+        trend: _language == AppLanguage.english
+            ? '$urgent ترجیح'
+            : '$urgent priority',
       ),
     ];
   }
@@ -639,7 +786,7 @@ class DashboardViewModel extends ChangeNotifier {
     return _dashboardData.orders.take(5).map((order) {
       return RecentOrder(
         customer: order.customer,
-        details: order.item,
+        details: _localizedOrderItem(order.item),
         status: _localizedStatus(order.status),
         amount: order.amount,
       );
@@ -680,6 +827,16 @@ class DashboardViewModel extends ChangeNotifier {
       for (final measurement in selectedMeasurements)
         measurement.label.toLowerCase(): measurement,
     };
+    for (final entry in _measurementDraft.entries) {
+      values.putIfAbsent(
+        entry.key,
+        () => MeasurementInput(
+          label: _measurementLabelForKey(entry.key),
+          value: entry.value,
+          unit: '"',
+        ),
+      );
+    }
 
     return values.values.map((measurement) {
       final draftValue = _measurementDraft[measurement.label.toLowerCase()];
@@ -689,6 +846,14 @@ class DashboardViewModel extends ChangeNotifier {
         unit: measurement.unit,
       );
     }).toList();
+  }
+
+  List<MeasurementInput> _nonEmptyMeasurements(
+    List<MeasurementInput> measurements,
+  ) {
+    return measurements
+        .where((measurement) => measurement.value.trim().isNotEmpty)
+        .toList();
   }
 
   void _resetMeasurementDraftFromSelectedCustomer() {
@@ -749,9 +914,7 @@ class DashboardViewModel extends ChangeNotifier {
 
   List<String> _insights({required int totalRevenue, required int completed}) {
     if (_dashboardData.orders.isEmpty) {
-      return [
-        'No orders have been added yet. Reports will update automatically.',
-      ];
+      return [_label('emptyReportInsight')];
     }
     final urgent = _dashboardData.orders
         .where((order) => order.priority.toLowerCase() == 'urgent')
@@ -763,11 +926,13 @@ class DashboardViewModel extends ChangeNotifier {
     ];
   }
 
-  Future<void> _saveDraftOrder() async {
+  Future<OrderRecord> _saveDraftOrder() async {
     final now = DateTime.now();
     final selectedCustomer = _selectedNewOrderCustomer();
     final customer = selectedCustomer?.name ?? 'Walk-in Customer';
-    final fabricDescription = _selectedFabricDescription();
+    final fabricDescription = _withClothes == false
+        ? (_language == AppLanguage.english ? 'صرف سلائی' : 'Stitching Only')
+        : _selectedFabricDescription();
     final amount = orderTotal;
     final paid = paymentReceived;
     final remaining = remainingPayment;
@@ -784,15 +949,17 @@ class DashboardViewModel extends ChangeNotifier {
       amount: _money(amount),
       status: 'Pending',
       priority: _urgentOrder ? 'Urgent' : 'Normal',
-      measurement: newOrder.measurements
+      measurement: _nonEmptyMeasurements(newOrder.measurements)
           .take(2)
           .map((item) => '${item.label} ${item.value}${item.unit}')
           .join(' | '),
+      customerId: selectedCustomer?.customerId ?? '',
       paymentReceived: _money(paid),
       remainingPayment: _money(remaining),
       deliveryDate: deliveryDateController.text.trim(),
       instructions: instructionsController.text.trim(),
       urgent: _urgentOrder,
+      measurementTemplate: _selectedMeasurementTemplate,
       stylingPreferences: Map.unmodifiable(_stylingPreferences),
     );
     final invoice = InvoiceRecord(
@@ -802,6 +969,7 @@ class DashboardViewModel extends ChangeNotifier {
       description: order.item,
       amount: order.amount,
       status: invoiceStatus,
+      customerId: selectedCustomer?.customerId ?? '',
       paymentReceived: order.paymentReceived,
       remainingPayment: order.remainingPayment,
     );
@@ -818,6 +986,7 @@ class DashboardViewModel extends ChangeNotifier {
     if (updatedCustomer != null) {
       await dashboardRepository.saveCustomer(updatedCustomer);
     }
+    return order;
   }
 
   int _selectedFabricTotal() {
@@ -842,7 +1011,17 @@ class DashboardViewModel extends ChangeNotifier {
   }
 
   String _newCustomerId() {
-    return 'CUS-${DateTime.now().millisecondsSinceEpoch}';
+    final nextNumber =
+        _dashboardData.customers.fold<int>(0, (max, customer) {
+          final customerId = customer.customerId.trim();
+          final number = RegExp(r'^\d+$').hasMatch(customerId)
+              ? int.tryParse(customerId)
+              : null;
+          if (number == null) return max;
+          return number > max ? number : max;
+        }) +
+        1;
+    return nextNumber.toString().padLeft(4, '0');
   }
 
   List<CustomerRecord> _updatedCustomersAfterOrder(OrderRecord order) {
@@ -857,7 +1036,7 @@ class DashboardViewModel extends ChangeNotifier {
       lastOrder: order.item,
       totalOrders: '${currentCount + 1} orders',
       status: selectedCustomer.status,
-      measurements: _currentMeasurements(),
+      measurements: _nonEmptyMeasurements(_currentMeasurements()),
     );
 
     return [
@@ -866,6 +1045,75 @@ class DashboardViewModel extends ChangeNotifier {
         (customer) => customer.customerId != updatedCustomer.customerId,
       ),
     ];
+  }
+
+  List<MeasurementInput> measurementsForOrder(OrderRecord order) {
+    final customer =
+        _customerById(order.customerId) ??
+        _dashboardData.customers.firstWhere(
+          (c) => c.name == order.customer,
+          orElse: () => CustomerRecord(
+            name: order.customer,
+            phone: '',
+            customerId: order.customerId,
+            lastOrder: '',
+            totalOrders: '',
+            status: '',
+          ),
+        );
+    if (customer.measurements.isNotEmpty) {
+      return customer.measurements;
+    }
+
+    if (order.measurement.trim().isNotEmpty) {
+      final parts = order.measurement.split('|');
+      final result = <MeasurementInput>[];
+      for (final part in parts) {
+        final trimmed = part.trim();
+        if (trimmed.isEmpty) continue;
+        final tokens = trimmed.split(' ');
+        if (tokens.length >= 2) {
+          final label = tokens.first;
+          final val = tokens.sublist(1).join(' ');
+          result.add(MeasurementInput(label: label, value: val, unit: ''));
+        } else {
+          result.add(MeasurementInput(label: trimmed, value: '', unit: ''));
+        }
+      }
+      return result;
+    }
+
+    return const [];
+  }
+
+  String generateCurrentDraftReceiptHtml() {
+    final now = DateTime.now();
+    final selectedCustomer = _selectedNewOrderCustomer();
+    final customer = selectedCustomer?.name ?? 'Walk-in Customer';
+    final fabricDescription = _withClothes == false
+        ? (_language == AppLanguage.english ? 'صرف سلائی' : 'Stitching Only')
+        : _selectedFabricDescription();
+    final amount = orderTotal;
+    final paid = paymentReceived;
+    final remaining = remainingPayment;
+    final measurements = _nonEmptyMeasurements(_currentMeasurements());
+
+    return generateReceiptHtml(
+      customerName: customer,
+      serial: 'ORD-${now.millisecondsSinceEpoch}',
+      date: deliveryDateController.text.trim().isEmpty
+          ? _dateLabel(now)
+          : deliveryDateController.text.trim(),
+      totalAmount: _money(amount),
+      paidAmount: _money(paid),
+      remainingAmount: _money(remaining),
+      instructions: instructionsController.text.trim(),
+      measurements: measurements,
+      stylingPreferences: Map.unmodifiable(_stylingPreferences),
+      withClothes: _withClothes ?? false,
+      fabricName: fabricDescription,
+      shopName: shopName,
+    );
   }
 
   CustomerRecord? _customerById(String? customerId) {
@@ -889,20 +1137,20 @@ class DashboardViewModel extends ChangeNotifier {
   }
 
   String _localizedCustomerLastOrder(String value) {
-    if (_language != AppLanguage.urdu) return value;
+    if (_language != AppLanguage.english) return value;
     if (value.toLowerCase() == 'no orders yet') return 'ابھی کوئی آرڈر نہیں';
     return value;
   }
 
   String _localizedTotalOrders(String value) {
-    if (_language != AppLanguage.urdu) return value;
+    if (_language != AppLanguage.english) return value;
     final count = int.tryParse(value.split(' ').first);
     if (count == null) return value;
     return '$count آرڈرز';
   }
 
   String _localizedStatus(String value) {
-    if (_language != AppLanguage.urdu) return value;
+    if (_language != AppLanguage.english) return value;
     return switch (value.toLowerCase()) {
       'active' => 'فعال',
       'inactive' => 'غیر فعال',
@@ -918,6 +1166,11 @@ class DashboardViewModel extends ChangeNotifier {
       'unpaid' => 'غیر ادا شدہ',
       _ => value,
     };
+  }
+
+  String _localizedOrderItem(String value) {
+    if (_language != AppLanguage.english) return value;
+    return value.replaceAll('Custom Order', 'کسٹم آرڈر');
   }
 
   CustomerRecord _customerWithMeasurements(
@@ -949,6 +1202,33 @@ class DashboardViewModel extends ChangeNotifier {
     );
   }
 
+  String _label(String key) {
+    // Urdu code commented out - English only
+    return switch (key) {
+      'activeOrders' => 'Active Orders',
+      'totalCustomers' => 'Total Customers',
+      'urgentOrders' => 'Urgent Orders',
+      'liveDirectory' => 'Live directory',
+      'activeClients' => 'Active Clients',
+      'repeatOrders' => 'Repeat Orders',
+      'revenue' => 'Revenue',
+      'completedOrders' => 'Completed Orders',
+      'customers' => 'Customers',
+      'liveTotal' => 'Live total',
+      'emptyReportInsight' =>
+        'No orders have been added yet. Reports will update automatically.',
+      _ => key,
+    };
+  }
+
+  String _labelWithCount(String key, int count) {
+    // Urdu code commented out - English only
+    return switch (key) {
+      'ordersCount' => '$count orders',
+      _ => key,
+    };
+  }
+
   @override
   void dispose() {
     customerSearchController.dispose();
@@ -958,6 +1238,7 @@ class DashboardViewModel extends ChangeNotifier {
     paymentReceivedController.dispose();
     deliveryDateController.dispose();
     instructionsController.dispose();
+    urgentChargeController.dispose();
     super.dispose();
   }
 }
@@ -1000,4 +1281,17 @@ String _dateLabel(DateTime date) {
     'Dec',
   ];
   return '${months[date.month - 1]} ${date.day}, ${date.year}';
+}
+
+String _measurementLabelForKey(String key) {
+  return switch (key) {
+    'shalwar length' => 'Shalwar Length',
+    'bottom (pancha)' => 'Bottom (Pancha)',
+    _ =>
+      key
+          .split(' ')
+          .where((part) => part.isNotEmpty)
+          .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
+          .join(' '),
+  };
 }

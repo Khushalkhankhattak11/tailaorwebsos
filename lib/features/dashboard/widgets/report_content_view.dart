@@ -5,9 +5,14 @@ import '../../../core/theme/app_colors.dart';
 import 'stat_card.dart';
 
 class ReportContentView extends StatelessWidget {
-  const ReportContentView({super.key, required this.content});
+  const ReportContentView({
+    super.key,
+    required this.content,
+    required this.language,
+  });
 
   final ReportContent content;
+  final AppLanguage language;
 
   @override
   Widget build(BuildContext context) {
@@ -35,9 +40,19 @@ class ReportContentView extends StatelessWidget {
           builder: (context, constraints) {
             final isWide = constraints.maxWidth >= 900;
             final children = [
-              Expanded(child: _RevenuePanel(bars: content.salesBars)),
+              Expanded(
+                child: _RevenuePanel(
+                  bars: content.salesBars,
+                  language: language,
+                ),
+              ),
               const SizedBox(width: 18, height: 18),
-              Expanded(child: _InsightsPanel(insights: content.insights)),
+              Expanded(
+                child: _InsightsPanel(
+                  insights: content.insights,
+                  language: language,
+                ),
+              ),
             ];
 
             return isWide
@@ -47,9 +62,15 @@ class ReportContentView extends StatelessWidget {
                   )
                 : Column(
                     children: [
-                      _RevenuePanel(bars: content.salesBars),
+                      _RevenuePanel(
+                        bars: content.salesBars,
+                        language: language,
+                      ),
                       const SizedBox(height: 18),
-                      _InsightsPanel(insights: content.insights),
+                      _InsightsPanel(
+                        insights: content.insights,
+                        language: language,
+                      ),
                     ],
                   );
           },
@@ -92,14 +113,15 @@ class _ReportStats extends StatelessWidget {
 }
 
 class _RevenuePanel extends StatelessWidget {
-  const _RevenuePanel({required this.bars});
+  const _RevenuePanel({required this.bars, required this.language});
 
   final List<ReportBar> bars;
+  final AppLanguage language;
 
   @override
   Widget build(BuildContext context) {
     return _Panel(
-      title: 'Revenue by Category',
+      title: _reportText(language, 'revenueByCategory'),
       child: Column(
         children: bars
             .map(
@@ -145,14 +167,15 @@ class _RevenuePanel extends StatelessWidget {
 }
 
 class _InsightsPanel extends StatelessWidget {
-  const _InsightsPanel({required this.insights});
+  const _InsightsPanel({required this.insights, required this.language});
 
   final List<String> insights;
+  final AppLanguage language;
 
   @override
   Widget build(BuildContext context) {
     return _Panel(
-      title: 'Key Insights',
+      title: _reportText(language, 'keyInsights'),
       child: Column(
         children: insights
             .map(
@@ -185,6 +208,14 @@ class _InsightsPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+String _reportText(AppLanguage language, String key) {
+  return switch ((language, key)) {
+    (_, 'revenueByCategory') => 'Revenue by Category',
+    (_, 'keyInsights') => 'Key Insights',
+    _ => key,
+  };
 }
 
 class _Panel extends StatelessWidget {

@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/config/app_content.dart';
+import '../../../core/platform/receipt_printer.dart';
 import '../../../core/theme/app_colors.dart';
+import '../view_models/dashboard_view_model.dart';
 
 class InvoiceContentView extends StatelessWidget {
-  const InvoiceContentView({super.key, required this.content});
+  const InvoiceContentView({
+    super.key,
+    required this.content,
+    required this.language,
+  });
 
   final InvoiceContent content;
+  final AppLanguage language;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +45,7 @@ class InvoiceContentView extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             if (selectedInvoice == null)
-              const _EmptyInvoices()
+              _EmptyInvoices(language: language)
             else if (isWide)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -46,11 +54,17 @@ class InvoiceContentView extends StatelessWidget {
                     width: 360,
                     child: _InvoiceList(
                       invoices: content.invoices,
+                      language: language,
                       selectedInvoiceNo: selectedInvoice.invoiceNo,
                     ),
                   ),
                   const SizedBox(width: 24),
-                  Expanded(child: _InvoicePaper(invoice: selectedInvoice)),
+                  Expanded(
+                    child: _InvoicePaper(
+                      invoice: selectedInvoice,
+                      language: language,
+                    ),
+                  ),
                 ],
               )
             else
@@ -58,10 +72,11 @@ class InvoiceContentView extends StatelessWidget {
                 children: [
                   _InvoiceList(
                     invoices: content.invoices,
+                    language: language,
                     selectedInvoiceNo: selectedInvoice.invoiceNo,
                   ),
                   const SizedBox(height: 18),
-                  _InvoicePaper(invoice: selectedInvoice),
+                  _InvoicePaper(invoice: selectedInvoice, language: language),
                 ],
               ),
           ],
@@ -72,7 +87,9 @@ class InvoiceContentView extends StatelessWidget {
 }
 
 class _EmptyInvoices extends StatelessWidget {
-  const _EmptyInvoices();
+  const _EmptyInvoices({required this.language});
+
+  final AppLanguage language;
 
   @override
   Widget build(BuildContext context) {
@@ -84,18 +101,23 @@ class _EmptyInvoices extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppColors.outlineVariant),
       ),
-      child: const Text(
-        'No invoices have been created yet.',
-        style: TextStyle(color: AppColors.onSurfaceVariant),
+      child: Text(
+        _invoiceText(language, 'noInvoices'),
+        style: const TextStyle(color: AppColors.onSurfaceVariant),
       ),
     );
   }
 }
 
 class _InvoiceList extends StatelessWidget {
-  const _InvoiceList({required this.invoices, required this.selectedInvoiceNo});
+  const _InvoiceList({
+    required this.invoices,
+    required this.language,
+    required this.selectedInvoiceNo,
+  });
 
   final List<InvoiceRecord> invoices;
+  final AppLanguage language;
   final String selectedInvoiceNo;
 
   @override
@@ -115,7 +137,7 @@ class _InvoiceList extends StatelessWidget {
             child: Row(
               children: [
                 Text(
-                  'Recent Invoices',
+                  _invoiceText(language, 'recentInvoices'),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: AppColors.onSurface,
                     fontWeight: FontWeight.w800,
@@ -133,6 +155,7 @@ class _InvoiceList extends StatelessWidget {
           ...invoices.map(
             (invoice) => _InvoiceCard(
               invoice: invoice,
+              language: language,
               selected: invoice.invoiceNo == selectedInvoiceNo,
             ),
           ),
@@ -143,9 +166,14 @@ class _InvoiceList extends StatelessWidget {
 }
 
 class _InvoiceCard extends StatelessWidget {
-  const _InvoiceCard({required this.invoice, required this.selected});
+  const _InvoiceCard({
+    required this.invoice,
+    required this.language,
+    required this.selected,
+  });
 
   final InvoiceRecord invoice;
+  final AppLanguage language;
   final bool selected;
 
   @override
@@ -176,7 +204,7 @@ class _InvoiceCard extends StatelessWidget {
                   ),
                 ),
               ),
-              _InvoiceStatus(status: invoice.status),
+              _InvoiceStatus(status: invoice.status, language: language),
             ],
           ),
           const SizedBox(height: 8),
@@ -219,7 +247,7 @@ class _InvoiceCard extends StatelessWidget {
               invoice.remainingPayment.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              'Paid ${_fallbackMoney(invoice.paymentReceived)} | Remaining ${_fallbackMoney(invoice.remainingPayment)}',
+              '${_invoiceText(language, 'paid')} ${_fallbackMoney(invoice.paymentReceived)} | ${_invoiceText(language, 'remaining')} ${_fallbackMoney(invoice.remainingPayment)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -235,9 +263,10 @@ class _InvoiceCard extends StatelessWidget {
 }
 
 class _InvoicePaper extends StatelessWidget {
-  const _InvoicePaper({required this.invoice});
+  const _InvoicePaper({required this.invoice, required this.language});
 
   final InvoiceRecord invoice;
+  final AppLanguage language;
 
   @override
   Widget build(BuildContext context) {
@@ -293,20 +322,26 @@ class _InvoicePaper extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  _InvoiceStatus(status: invoice.status),
+                  _InvoiceStatus(status: invoice.status, language: language),
                 ],
               ),
             ],
           ),
           const SizedBox(height: 32),
-          _InvoiceLine(label: 'Bill To', value: invoice.customer),
-          _InvoiceLine(label: 'Invoice Date', value: invoice.date),
           _InvoiceLine(
-            label: 'Payment Paid',
+            label: _invoiceText(language, 'billTo'),
+            value: invoice.customer,
+          ),
+          _InvoiceLine(
+            label: _invoiceText(language, 'invoiceDate'),
+            value: invoice.date,
+          ),
+          _InvoiceLine(
+            label: _invoiceText(language, 'paymentPaid'),
             value: _fallbackMoney(invoice.paymentReceived),
           ),
           _InvoiceLine(
-            label: 'Remaining',
+            label: _invoiceText(language, 'remaining'),
             value: _fallbackMoney(invoice.remainingPayment),
           ),
           const Divider(height: 32, color: AppColors.outlineVariant),
@@ -333,9 +368,9 @@ class _InvoicePaper extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                const Text(
-                  'Total',
-                  style: TextStyle(color: AppColors.onSurfaceVariant),
+                Text(
+                  _invoiceText(language, 'total'),
+                  style: const TextStyle(color: AppColors.onSurfaceVariant),
                 ),
                 Text(
                   invoice.amount,
@@ -346,12 +381,31 @@ class _InvoicePaper extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Paid ${_fallbackMoney(invoice.paymentReceived)}',
+                  '${_invoiceText(language, 'paid')} ${_fallbackMoney(invoice.paymentReceived)}',
                   style: const TextStyle(color: AppColors.success),
                 ),
                 Text(
-                  'Remaining ${_fallbackMoney(invoice.remainingPayment)}',
+                  '${_invoiceText(language, 'remaining')} ${_fallbackMoney(invoice.remainingPayment)}',
                   style: const TextStyle(color: AppColors.error),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () {
+                    printReceiptHtml(
+                      generateReceiptHtml(
+                        customerName: invoice.customer,
+                        serial: invoice.invoiceNo,
+                        date: invoice.date,
+                        totalAmount: invoice.amount,
+                        paidAmount: _fallbackMoney(invoice.paymentReceived),
+                        remainingAmount: _fallbackMoney(invoice.remainingPayment),
+                        instructions: invoice.description,
+                        shopName: context.read<DashboardViewModel>().shopName,
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.print_outlined),
+                  label: Text(language == AppLanguage.english ? 'رسید پرنٹ کریں' : 'Print Receipt'),
                 ),
               ],
             ),
@@ -399,9 +453,10 @@ class _InvoiceLine extends StatelessWidget {
 }
 
 class _InvoiceStatus extends StatelessWidget {
-  const _InvoiceStatus({required this.status});
+  const _InvoiceStatus({required this.status, required this.language});
 
   final String status;
+  final AppLanguage language;
 
   @override
   Widget build(BuildContext context) {
@@ -418,7 +473,7 @@ class _InvoiceStatus extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
-        status.toUpperCase(),
+        _invoiceStatusLabel(status, language).toUpperCase(),
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: color,
           fontWeight: FontWeight.w800,
@@ -426,4 +481,24 @@ class _InvoiceStatus extends StatelessWidget {
       ),
     );
   }
+}
+
+String _invoiceText(AppLanguage language, String key) {
+  return switch ((language, key)) {
+    (_, 'recentInvoices') => 'Recent Invoices',
+    (_, 'noInvoices') => 'No invoices have been created yet.',
+    (_, 'paid') => 'Paid',
+    (_, 'remaining') => 'Remaining',
+    (_, 'billTo') => 'Bill To',
+    (_, 'invoiceDate') => 'Invoice Date',
+    (_, 'paymentPaid') => 'Payment Paid',
+    (_, 'total') => 'Total',
+    _ => key,
+  };
+}
+
+String _invoiceStatusLabel(String status, AppLanguage language) {
+  return switch ((language, status.toLowerCase())) {
+    _ => status,
+  };
 }

@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/config/app_content.dart';
@@ -17,6 +18,7 @@ class AuthViewModel extends ChangeNotifier {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
   final fullNameController = TextEditingController();
+  final shopNameController = TextEditingController();
 
   AuthMode _mode = AuthMode.login;
   bool _obscurePassword = true;
@@ -67,6 +69,7 @@ class AuthViewModel extends ChangeNotifier {
       email: emailController.text.trim(),
       password: passwordController.text,
       fullName: fullNameController.text.trim(),
+      shopName: shopNameController.text.trim(),
     );
 
     try {
@@ -174,19 +177,82 @@ class AuthViewModel extends ChangeNotifier {
   }
 
   String _friendlyError(Object error) {
-    final text = error.toString().toLowerCase();
-    if (text.contains('user-not-found') ||
-        text.contains('wrong-password') ||
-        text.contains('invalid-credential')) {
-      return 'Invalid email or password.';
+    if (error is FirebaseAuthException) {
+      switch (error.code) {
+        case 'user-not-found':
+        case 'wrong-password':
+        case 'invalid-credential':
+          return 'Invalid email or password.';
+        case 'email-already-in-use':
+          return 'This email is already registered. Please login instead.';
+        case 'weak-password':
+          return 'The password provided is too weak (minimum 6 characters).';
+        case 'invalid-email':
+          return 'The email address is invalid.';
+        case 'operation-not-allowed':
+          return 'Email/password sign-in is not enabled in Firebase Console.';
+        case 'unauthorized-domain':
+          return 'Domain not authorized in Firebase Console -> Auth settings.';
+      }
+
+      if (error.message != null &&
+          error.message!.isNotEmpty &&
+          !error.message!.toLowerCase().contains('something went wrong') &&
+          !error.message!.contains('dev.flutter.pigeon')) {
+        return error.message!;
+      }
     }
-    if (text.contains('email-already-in-use')) {
+
+    dynamic dynamicErr = error;
+    String code = '';
+    String message = '';
+    String details = '';
+    try {
+      code = (dynamicErr.code ?? '').toString();
+    } catch (_) {}
+    try {
+      message = (dynamicErr.message ?? '').toString();
+    } catch (_) {}
+    try {
+      details = (dynamicErr.details ?? '').toString();
+    } catch (_) {}
+
+    final combinedText = '$error $code $message $details'.toLowerCase();
+
+    if (combinedText.contains('email-already-in-use')) {
       return 'This email is already registered. Please login instead.';
     }
-    if (text.contains('network')) {
+    if (combinedText.contains('user-not-found') ||
+        combinedText.contains('wrong-password') ||
+        combinedText.contains('invalid-credential')) {
+      return 'Invalid email or password.';
+    }
+    if (combinedText.contains('weak-password')) {
+      return 'The password provided is too weak (minimum 6 characters).';
+    }
+    if (combinedText.contains('invalid-email')) {
+      return 'The email address is invalid.';
+    }
+    if (combinedText.contains('operation-not-allowed')) {
+      return 'Email/password sign-in is not enabled in Firebase Console.';
+    }
+    if (combinedText.contains('unauthorized-domain')) {
+      return 'Domain not authorized in Firebase Console -> Auth settings.';
+    }
+    if (combinedText.contains('network') || combinedText.contains('connectivity')) {
       return 'Network error. Please check your internet connection.';
     }
-    return 'Something went wrong. Please try again.';
+
+    final rawMsg = message.isNotEmpty ? message : error.toString();
+    if (rawMsg.contains('dev.flutter.pigeon') ||
+        rawMsg.contains('FirebaseAuthHostApi') ||
+        code.contains('dev.flutter.pigeon')) {
+      return 'Authentication request failed. Please check your credentials and network connection.';
+    }
+    if (rawMsg.contains('Exception:')) {
+      return rawMsg.replaceAll('Exception:', '').trim();
+    }
+    return rawMsg;
   }
 
   @override

@@ -7,6 +7,12 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       fontFamily: 'Inter',
+      fontFamilyFallback: const [
+        'Noto Naskh Arabic',
+        'Noto Nastaliq Urdu',
+        'Segoe UI',
+        'Arial',
+      ],
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
         brightness: Brightness.light,

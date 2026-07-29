@@ -29,7 +29,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<DashboardViewModel>();
-    final textDirection = viewModel.language == AppLanguage.urdu
+    if (viewModel.isLoading) {
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final textDirection = viewModel.language == AppLanguage.english
         ? TextDirection.rtl
         : TextDirection.ltr;
 
@@ -49,6 +56,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     AppShellSidebar(
                       brand: viewModel.brand,
                       items: viewModel.navItems,
+                      language: viewModel.language,
                       selectedItemId: viewModel.selectedSectionId,
                       onItemSelected: viewModel.selectSection,
                       expanded: isDesktop,
@@ -59,7 +67,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           DashboardTopBar(
                             searchHint: viewModel.searchHint,
                             adminName: viewModel.adminName,
-                            adminRole: viewModel.adminRole,
+                            adminEmail: viewModel.adminEmail,
                             language: viewModel.language,
                             showMenuButton: !isDesktop,
                             onMenuPressed: () {
@@ -95,6 +103,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: AppShellSidebar(
                       brand: viewModel.brand,
                       items: viewModel.navItems,
+                      language: viewModel.language,
                       selectedItemId: viewModel.selectedSectionId,
                       onItemSelected: (sectionId) {
                         viewModel.selectSection(sectionId);
@@ -120,10 +129,6 @@ class _DashboardBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (viewModel.isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
     return switch (viewModel.selectedSectionId) {
       'dashboard' => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -134,16 +139,24 @@ class _DashboardBody extends StatelessWidget {
           const SizedBox(height: 24),
           RecentOrdersPanel(
             orders: viewModel.orders,
+            language: viewModel.language,
             onViewAll: () => viewModel.selectSection('orders'),
           ),
         ],
       ),
-      'customers' => CustomerContentView(content: viewModel.customers),
+      'customers' => CustomerContentView(
+        content: viewModel.customers,
+        language: viewModel.language,
+        onCustomerDeleted: viewModel.deleteCustomer,
+      ),
       'new_order' => NewOrderFlowView(
+        withClothes: viewModel.withClothes,
         content: viewModel.newOrder,
+        language: viewModel.language,
         activeStepIndex: viewModel.newOrderStepIndex,
         completedStepIndexes: viewModel.completedNewOrderSteps,
         selectedFabricId: viewModel.selectedFabricId,
+        selectedMeasurementTemplate: viewModel.selectedMeasurementTemplate,
         selectedFabricIds: viewModel.selectedFabricIds,
         selectedCustomerId: viewModel.selectedCustomerId,
         selectedColorIds: viewModel.selectedColorIds,
@@ -166,6 +179,7 @@ class _DashboardBody extends StatelessWidget {
         paymentReceivedController: viewModel.paymentReceivedController,
         deliveryDateController: viewModel.deliveryDateController,
         instructionsController: viewModel.instructionsController,
+        urgentChargeController: viewModel.urgentChargeController,
         onStepSelected: viewModel.selectNewOrderStep,
         onStepCompleted: viewModel.completeNewOrderStep,
         onCustomerSearchChanged: viewModel.updateCustomerSearch,
@@ -173,13 +187,16 @@ class _DashboardBody extends StatelessWidget {
         onFabricSelected: viewModel.selectFabric,
         onColorToggled: viewModel.toggleFabricColor,
         onFabricPriceChanged: viewModel.updateFabricPrice,
+        onMeasurementTemplateSelected: viewModel.selectMeasurementTemplate,
         onMeasurementChanged: viewModel.updateMeasurementValue,
         onPaymentReceivedChanged: viewModel.updatePaymentReceived,
         onDeliveryDateChanged: viewModel.updateDeliveryDate,
         onInstructionsChanged: viewModel.updateInstructions,
         onUrgentOrderChanged: viewModel.toggleUrgentOrder,
+        onUrgentChargeChanged: viewModel.updateUrgentCharge,
         onStylingPreferenceToggled: viewModel.toggleStylingPreference,
         onNewCustomerProfileToggled: viewModel.toggleNewCustomerProfile,
+        onNewCustomerDraftCleared: viewModel.clearNewCustomerDraft,
         onNewCustomerProfileSaved: viewModel.saveNewCustomerProfile,
         onOrderCompleted: viewModel.completeOrderAndReset,
       ),
@@ -194,13 +211,20 @@ class _DashboardBody extends StatelessWidget {
         customers: viewModel.allCustomers,
         selectedCustomer: viewModel.selectedCustomer,
         measurements: viewModel.selectedCustomerMeasurements,
+        language: viewModel.language,
         onCustomerSelected: viewModel.selectCustomer,
         onMeasurementChanged: viewModel.updateMeasurementValue,
         onMeasurementsSaved: viewModel.saveSelectedCustomerMeasurements,
         onMeasurementsDeleted: viewModel.deleteSelectedCustomerMeasurements,
       ),
-      'invoices' => InvoiceContentView(content: viewModel.invoices),
-      'reports' => ReportContentView(content: viewModel.reports),
+      'invoices' => InvoiceContentView(
+        content: viewModel.invoices,
+        language: viewModel.language,
+      ),
+      'reports' => ReportContentView(
+        content: viewModel.reports,
+        language: viewModel.language,
+      ),
       'settings' => SettingsContentView(
         content: viewModel.settings,
         language: viewModel.language,

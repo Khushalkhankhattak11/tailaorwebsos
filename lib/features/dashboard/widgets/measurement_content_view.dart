@@ -10,6 +10,7 @@ class MeasurementContentView extends StatelessWidget {
     required this.customers,
     required this.selectedCustomer,
     required this.measurements,
+    required this.language,
     required this.onCustomerSelected,
     required this.onMeasurementChanged,
     required this.onMeasurementsSaved,
@@ -19,6 +20,7 @@ class MeasurementContentView extends StatelessWidget {
   final List<CustomerRecord> customers;
   final CustomerRecord? selectedCustomer;
   final List<MeasurementInput> measurements;
+  final AppLanguage language;
   final ValueChanged<String> onCustomerSelected;
   final void Function(String label, String value) onMeasurementChanged;
   final Future<void> Function() onMeasurementsSaved;
@@ -30,7 +32,7 @@ class MeasurementContentView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Measurements',
+          _measurementText(language, 'measurementsTitle'),
           style: Theme.of(context).textTheme.headlineMedium?.copyWith(
             color: AppColors.onSurface,
             fontWeight: FontWeight.w800,
@@ -38,7 +40,7 @@ class MeasurementContentView extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Select a customer to view, update, or delete saved measurements.',
+          _measurementText(language, 'measurementsSubtitle'),
           style: Theme.of(
             context,
           ).textTheme.bodyLarge?.copyWith(color: AppColors.onSurfaceVariant),
@@ -49,12 +51,14 @@ class MeasurementContentView extends StatelessWidget {
             final isWide = constraints.maxWidth >= 980;
             final customerList = _CustomerDirectory(
               customers: customers,
+              language: language,
               selectedCustomerId: selectedCustomer?.customerId,
               onCustomerSelected: onCustomerSelected,
             );
             final editor = _MeasurementEditor(
               customer: selectedCustomer,
               measurements: measurements,
+              language: language,
               onMeasurementChanged: onMeasurementChanged,
               onSaved: onMeasurementsSaved,
               onDeleted: onMeasurementsDeleted,
@@ -84,11 +88,13 @@ class MeasurementContentView extends StatelessWidget {
 class _CustomerDirectory extends StatefulWidget {
   const _CustomerDirectory({
     required this.customers,
+    required this.language,
     required this.selectedCustomerId,
     required this.onCustomerSelected,
   });
 
   final List<CustomerRecord> customers;
+  final AppLanguage language;
   final String? selectedCustomerId;
   final ValueChanged<String> onCustomerSelected;
 
@@ -110,7 +116,7 @@ class _CustomerDirectoryState extends State<_CustomerDirectory> {
   Widget build(BuildContext context) {
     final query = _searchController.text.trim().toLowerCase();
     final filteredCustomers = query.isEmpty
-        ? const <CustomerRecord>[]
+        ? widget.customers
         : widget.customers.where((customer) {
             return customer.name.toLowerCase().contains(query) ||
                 customer.phone.toLowerCase().contains(query) ||
@@ -128,7 +134,7 @@ class _CustomerDirectoryState extends State<_CustomerDirectory> {
             children: [
               Expanded(
                 child: Text(
-                  'Search Customer',
+                  _measurementText(widget.language, 'searchCustomer'),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: AppColors.onSurface,
                     fontWeight: FontWeight.w900,
@@ -173,29 +179,22 @@ class _CustomerDirectoryState extends State<_CustomerDirectory> {
                       controller: _searchController,
                       autofocus: true,
                       onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        hintText: 'Search by name, phone or serial number...',
-                        prefixIcon: Icon(Icons.search),
+                      decoration: InputDecoration(
+                        hintText: _measurementText(
+                          widget.language,
+                          'searchHint',
+                        ),
+                        prefixIcon: const Icon(Icons.search),
                       ),
                     ),
                   )
                 : const SizedBox.shrink(),
           ),
           const SizedBox(height: 14),
-          if (!_searchOpen)
-            const Text(
-              'Click search to find a customer by name, phone or serial number.',
-              style: TextStyle(color: AppColors.onSurfaceVariant),
-            )
-          else if (query.isEmpty)
-            const Text(
-              'Enter customer name, phone or serial number.',
-              style: TextStyle(color: AppColors.onSurfaceVariant),
-            )
-          else if (filteredCustomers.isEmpty)
-            const Text(
-              'No customer matched your search.',
-              style: TextStyle(color: AppColors.onSurfaceVariant),
+          if (filteredCustomers.isEmpty)
+            Text(
+              _measurementText(widget.language, 'noCustomerMatched'),
+              style: const TextStyle(color: AppColors.onSurfaceVariant),
             )
           else
             ...filteredCustomers.map(
@@ -300,6 +299,7 @@ class _MeasurementEditor extends StatelessWidget {
   const _MeasurementEditor({
     required this.customer,
     required this.measurements,
+    required this.language,
     required this.onMeasurementChanged,
     required this.onSaved,
     required this.onDeleted,
@@ -307,6 +307,7 @@ class _MeasurementEditor extends StatelessWidget {
 
   final CustomerRecord? customer;
   final List<MeasurementInput> measurements;
+  final AppLanguage language;
   final void Function(String label, String value) onMeasurementChanged;
   final Future<void> Function() onSaved;
   final Future<void> Function() onDeleted;
@@ -320,9 +321,9 @@ class _MeasurementEditor extends StatelessWidget {
       padding: const EdgeInsets.all(22),
       decoration: _panelDecoration(),
       child: selectedCustomer == null
-          ? const Text(
-              'Click a customer to open their measurements.',
-              style: TextStyle(color: AppColors.onSurfaceVariant),
+          ? Text(
+              _measurementText(language, 'clickCustomer'),
+              style: const TextStyle(color: AppColors.onSurfaceVariant),
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,11 +351,7 @@ class _MeasurementEditor extends StatelessWidget {
                 const SizedBox(height: 20),
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    final columns = constraints.maxWidth >= 760
-                        ? 3
-                        : constraints.maxWidth >= 520
-                        ? 2
-                        : 1;
+                    const columns = 1;
 
                     return GridView.builder(
                       shrinkWrap: true,
@@ -388,15 +385,20 @@ class _MeasurementEditor extends StatelessWidget {
                           context: context,
                           builder: (context) {
                             return AlertDialog(
-                              title: const Text('Delete measurements?'),
+                              title: Text(
+                                _measurementText(language, 'deleteTitle'),
+                              ),
                               content: Text(
-                                'Delete measurement data for ${selectedCustomer.name}?',
+                                _measurementText(
+                                  language,
+                                  'deleteCustomerMeasurements',
+                                ).replaceAll('{name}', selectedCustomer.name),
                               ),
                               actions: [
                                 TextButton(
                                   onPressed: () =>
                                       Navigator.of(context).pop(false),
-                                  child: const Text('No'),
+                                  child: Text(_measurementText(language, 'no')),
                                 ),
                                 FilledButton(
                                   onPressed: () =>
@@ -404,7 +406,9 @@ class _MeasurementEditor extends StatelessWidget {
                                   style: FilledButton.styleFrom(
                                     backgroundColor: AppColors.error,
                                   ),
-                                  child: const Text('Yes'),
+                                  child: Text(
+                                    _measurementText(language, 'yes'),
+                                  ),
                                 ),
                               ],
                             );
@@ -415,7 +419,9 @@ class _MeasurementEditor extends StatelessWidget {
                         }
                       },
                       icon: const Icon(Icons.delete_outline),
-                      label: const Text('Delete Measurements'),
+                      label: Text(
+                        _measurementText(language, 'deleteMeasurements'),
+                      ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.error,
                         minimumSize: const Size(190, 52),
@@ -424,7 +430,9 @@ class _MeasurementEditor extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: onSaved,
                       icon: const Icon(Icons.save_outlined),
-                      label: const Text('Save Measurements'),
+                      label: Text(
+                        _measurementText(language, 'saveMeasurements'),
+                      ),
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(190, 52),
                       ),
@@ -437,23 +445,55 @@ class _MeasurementEditor extends StatelessWidget {
   }
 }
 
-class _MeasurementField extends StatelessWidget {
+class _MeasurementField extends StatefulWidget {
   const _MeasurementField({required this.measurement, required this.onChanged});
 
   final MeasurementInput measurement;
   final void Function(String label, String value) onChanged;
 
   @override
+  State<_MeasurementField> createState() => _MeasurementFieldState();
+}
+
+class _MeasurementFieldState extends State<_MeasurementField> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.measurement.value);
+  }
+
+  @override
+  void didUpdateWidget(covariant _MeasurementField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.measurement.label != widget.measurement.label ||
+        _controller.text != widget.measurement.value) {
+      _controller.value = TextEditingValue(
+        text: widget.measurement.value,
+        selection: TextSelection.collapsed(
+          offset: widget.measurement.value.length,
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return TextFormField(
-      key: ValueKey('${measurement.label}-${measurement.value}'),
-      initialValue: measurement.value,
+      controller: _controller,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-      onChanged: (value) => onChanged(measurement.label, value),
+      onChanged: (value) => widget.onChanged(widget.measurement.label, value),
       decoration: InputDecoration(
-        labelText: measurement.label,
-        suffixText: measurement.unit,
+        labelText: widget.measurement.label,
+        suffixText: widget.measurement.unit,
         prefixIcon: const Icon(Icons.straighten),
       ),
     );
@@ -474,4 +514,23 @@ String _initials(String value) {
   final first = parts.first.characters.first;
   final second = parts.length > 1 ? parts.last.characters.first : '';
   return '$first$second'.toUpperCase();
+}
+
+String _measurementText(AppLanguage language, String key) {
+  return switch (key) {
+    'measurementsTitle' => 'Measurements',
+    'measurementsSubtitle' =>
+      'Select a customer to view, update, or delete saved measurements.',
+    'deleteTitle' => 'Delete measurements?',
+    'searchCustomer' => 'Search Customer',
+    'searchHint' => 'Search by name, phone or serial number...',
+    'noCustomerMatched' => 'No customer matched your search.',
+    'clickCustomer' => 'Click a customer to open their measurements.',
+    'deleteCustomerMeasurements' => 'Delete measurement data for {name}?',
+    'deleteMeasurements' => 'Delete Measurements',
+    'saveMeasurements' => 'Save Measurements',
+    'no' => 'No',
+    'yes' => 'Yes',
+    _ => key,
+  };
 }

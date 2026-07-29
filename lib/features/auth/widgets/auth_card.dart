@@ -70,6 +70,16 @@ class _AuthCardState extends State<AuthCard> {
                     viewModel.validateRequired(copy.nameLabel, value),
               ),
               const SizedBox(height: 16),
+              AuthTextField(
+                controller: viewModel.shopNameController,
+                label: 'Shop Name / دکان کا نام',
+                hint: 'e.g. Khattak Clothes House / MK',
+                icon: Icons.storefront_outlined,
+                textInputAction: TextInputAction.next,
+                validator: (value) =>
+                    viewModel.validateRequired('Shop Name', value),
+              ),
+              const SizedBox(height: 16),
             ],
             AuthTextField(
               controller: viewModel.emailController,

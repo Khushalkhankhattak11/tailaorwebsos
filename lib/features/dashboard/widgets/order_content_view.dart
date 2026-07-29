@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:tailorweb/features/dashboard/view_models/dashboard_view_model.dart';
 
 import '../../../core/config/app_content.dart';
+import '../../../core/platform/receipt_printer.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../tracking/views/order_tracking_screen.dart';
 
 class OrderContentView extends StatelessWidget {
   const OrderContentView({
@@ -32,7 +36,7 @@ class OrderContentView extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         if (content.orders.isEmpty)
-          const _EmptyOrders()
+          _EmptyOrders(language: language)
         else
           _OrderKanbanBoard(
             orders: content.orders,
@@ -475,7 +479,9 @@ class _FilterChip extends StatelessWidget {
 }
 
 class _EmptyOrders extends StatelessWidget {
-  const _EmptyOrders();
+  const _EmptyOrders({required this.language});
+
+  final AppLanguage language;
 
   @override
   Widget build(BuildContext context) {
@@ -487,9 +493,9 @@ class _EmptyOrders extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppColors.outlineVariant),
       ),
-      child: const Text(
-        'No orders match this view yet.',
-        style: TextStyle(color: AppColors.onSurfaceVariant),
+      child: Text(
+        _orderText(language, 'noOrdersMatch'),
+        style: const TextStyle(color: AppColors.onSurfaceVariant),
       ),
     );
   }
@@ -541,6 +547,48 @@ class _OrderCard extends StatelessWidget {
               Expanded(child: _OrderNumber(number: order.orderNo)),
               _DueBadge(order: order, language: language),
               const SizedBox(width: 4),
+              IconButton(
+                tooltip: 'Track Live Progress',
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          OrderTrackingScreen(orderNo: order.orderNo),
+                    ),
+                  );
+                },
+                icon: const Icon(
+                  Icons.qr_code_scanner,
+                  size: 20,
+                  color: AppColors.primary,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Print Receipt',
+                onPressed: () {
+                  printReceiptHtml(
+                    generateReceiptHtml(
+                      customerName: order.customer,
+                      serial: order.orderNo,
+                      date: order.deliveryDate.isEmpty
+                          ? order.date
+                          : order.deliveryDate,
+                      totalAmount: order.amount,
+                      paidAmount: order.paymentReceived.isEmpty
+                          ? 'PKR 0'
+                          : order.paymentReceived,
+                      remainingAmount: order.remainingPayment.isEmpty
+                          ? 'PKR 0'
+                          : order.remainingPayment,
+                      instructions: order.instructions,
+                      measurements: context.read<DashboardViewModel>().measurementsForOrder(order),
+                      stylingPreferences: order.stylingPreferences,
+                      shopName: context.read<DashboardViewModel>().shopName,
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.print_outlined, size: 20),
+              ),
               _StatusMenu(
                 order: order,
                 language: language,
@@ -868,14 +916,14 @@ String _initials(String value) {
 }
 
 String _statusLabel(String status, AppLanguage language) {
-  if (language != AppLanguage.urdu) return status;
-  return switch (status.toLowerCase()) {
-    'pending' => 'زیر التوا',
-    'cutting' => 'کٹنگ',
-    'stitching' || 'in stitching' => 'سلائی',
-    'finishing' => 'فنشنگ',
-    'ready' => 'تیار',
-    'urgent' => 'ارجنٹ',
+  return switch ((language, status.toLowerCase())) {
     _ => status,
+  };
+}
+
+String _orderText(AppLanguage language, String key) {
+  return switch ((language, key)) {
+    (_, 'noOrdersMatch') => 'No orders match this view yet.',
+    _ => key,
   };
 }
